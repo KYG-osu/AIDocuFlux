@@ -1,0 +1,347 @@
+/* ════════════════════════════════════════════════════════════
+   Excel-like Table Editor 스타일
+   Vanilla JS로 구현한 테이블 편집 기능
+════════════════════════════════════════════════════════════ */
+
+/* ── 편집 모드 활성화 ── */
+.table-edit-mode .fd-fin-print-table,
+.table-edit-mode .fd-act-print-table,
+.table-edit-mode .fd-elder-print-table {
+    cursor: cell;
+}
+
+/* ── 셀 선택 스타일 ── */
+.cell-selected {
+    background: #dbeafe !important;
+    border: 2px solid #2563eb !important;
+    outline: 2px solid rgba(37, 99, 235, 0.3);
+    outline-offset: -2px;
+}
+
+.cell-range-selected {
+    background: #e0f2fe !important;
+    border: 1px dashed #0284c7 !important;
+}
+
+/* ── 셀 편집 input ── */
+.cell-editor-input {
+    width: 100%;
+    height: 100%;
+    border: 2px solid #2563eb;
+    padding: 4px 8px;
+    font-size: inherit;
+    font-family: inherit;
+    background: #fffbea;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.cell-editor-input:focus {
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+/* ── 테이블 편집 도구모음 ── */
+.table-editor-toolbar {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.8rem 1rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px 8px 0 0;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.table-editor-toolbar button {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: #475569;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.table-editor-toolbar button:hover {
+    background: #2563eb;
+    color: #fff;
+    border-color: #2563eb;
+}
+
+.table-editor-toolbar button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ── 열 너비 조정 핸들 ── */
+.col-resize-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 6px;
+    height: 100%;
+    cursor: col-resize;
+    background: transparent;
+    border-right: 2px solid transparent;
+}
+
+.col-resize-handle:hover {
+    border-right-color: #2563eb;
+    background: rgba(37, 99, 235, 0.1);
+}
+
+.col-resize-handle.resizing {
+    background: rgba(37, 99, 235, 0.3);
+    border-right-color: #2563eb;
+}
+
+/* ── 행 번호 표시 (선택 시) ── */
+.row-number-indicator {
+    display: none;
+    position: absolute;
+    left: -2.5rem;
+    top: 0;
+    width: 2.2rem;
+    height: 100%;
+    background: #1e293b;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-align: center;
+    vertical-align: middle;
+    padding-top: 0.3rem;
+    border-radius: 4px 0 0 4px;
+}
+
+.cell-selected + .row-number-indicator,
+.row-number-indicator.show {
+    display: block;
+}
+
+/* ── 수식 바 ── */
+.formula-bar {
+    display: none;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-bottom: 2px solid #2563eb;
+    padding: 0.6rem 1rem;
+    font-size: 0.85rem;
+    font-family: 'Monaco', 'Courier New', monospace;
+    margin-bottom: 0.5rem;
+}
+
+.formula-bar.show {
+    display: block;
+}
+
+.formula-bar input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-size: 0.85rem;
+    font-family: inherit;
+    color: #1e293b;
+    outline: none;
+}
+
+/* ── 편집 모드 토글 버튼 ── */
+.table-edit-mode-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1.2rem;
+    background: #16a34a;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.table-edit-mode-btn:hover {
+    background: #15803d;
+}
+
+.table-edit-mode-btn.active {
+    background: #dc2626;
+}
+
+.table-edit-mode-btn.active:hover {
+    background: #b91c1c;
+}
+
+/* ── 행 추가/삭제 버튼 ── */
+.table-row-actions {
+    display: flex;
+    gap: 0.3rem;
+    align-items: center;
+}
+
+.table-row-action-btn {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #fff;
+    color: #64748b;
+    font-size: 0.7rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+}
+
+.table-row-action-btn:hover {
+    background: #3b82f6;
+    border-color: #3b82f6;
+    color: #fff;
+}
+
+.table-row-action-btn.delete:hover {
+    background: #dc2626;
+    border-color: #dc2626;
+}
+
+/* ── 상태 표시 ── */
+.cell-status-indicator {
+    position: absolute;
+    top: -1.5rem;
+    left: 0;
+    background: #1e293b;
+    color: #fff;
+    font-size: 0.7rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* ── 키보드 단축키 팝업 ── */
+.keyboard-shortcuts {
+    position: absolute;
+    bottom: 1rem;
+    right: 1rem;
+    background: #1e293b;
+    color: #e2e8f0;
+    padding: 1rem 1.2rem;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    z-index: 10000;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    display: none;
+}
+
+.keyboard-shortcuts.show {
+    display: block;
+}
+
+.keyboard-shortcuts .shortcut-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.4rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid #334155;
+}
+
+.keyboard-shortcuts .shortcut-item:last-child {
+    margin-bottom: 0;
+    border-bottom: none;
+}
+
+.keyboard-shortcuts .key {
+    background: #334155;
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    font-weight: 600;
+    font-family: monospace;
+}
+
+/* ── 통계 패널 ── */
+.table-stats-panel {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 0 0 8px 8px;
+    padding: 0.8rem 1rem;
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.stats-item {
+    display: inline-block;
+    margin-right: 2rem;
+}
+
+.stats-label {
+    color: #475569;
+    font-weight: 600;
+}
+
+.stats-value {
+    color: #1e293b;
+    font-weight: 700;
+    margin-left: 0.3rem;
+}
+
+/* ── 드래그 선택 하이라이트 ── */
+.drag-selecting {
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.drag-selecting .cell-selected,
+.drag-selecting .cell-range-selected {
+    background: #bfdbfe !important;
+}
+
+/* ── 복사/붙여넣기 피드백 ── */
+.paste-feedback {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: #059669;
+    color: #fff;
+    padding: 0.8rem 1.4rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    z-index: 9999;
+    animation: fadein-fadeout 3s ease-in-out;
+}
+
+@keyframes fadein-fadeout {
+    0% { opacity: 0; transform: translateY(8px); }
+    10% { opacity: 1; transform: translateY(0); }
+    90% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(8px); }
+}
+
+/* ── 인쇄 시 제외 ── */
+@media print {
+    .table-editor-toolbar,
+    .formula-bar,
+    .table-row-actions,
+    .cell-status-indicator,
+    .keyboard-shortcuts,
+    .table-stats-panel,
+    .paste-feedback {
+        display: none !important;
+    }
+    
+    .cell-selected,
+    .cell-range-selected,
+    .cell-editor-input {
+        background: transparent !important;
+        border: none !important;
+        outline: none !important;
+    }
+}

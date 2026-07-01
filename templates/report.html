@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIDocuFlux - 보고서 작성</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/report.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/table-editor.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/rich-editor.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://esm.sh/reactflow@11.11.4/dist/style.css" rel="stylesheet">
+    <!-- React Flow ESM import map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.3.1",
+            "react-dom": "https://esm.sh/react-dom@18.3.1",
+            "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+            "reactflow": "https://esm.sh/reactflow@11.11.4?deps=react@18.3.1,react-dom@18.3.1",
+            "dagre": "https://esm.sh/dagre@0.8.5"
+        }
+    }
+    </script>
+    <script>
+    const USER_ROLE = '{{ user_role }}';
+    const USER_PERMISSIONS = {{ user_permissions | safe }};
+    const BP_EDIT_USER = '{{ user_name }}';
+    </script>
+    <script src="{{ url_for('static', filename='js/active-users.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/rich-editor.js') }}"></script>
+</head>
+<body>
+
+    <!-- 실시간 접속자 패널 -->
+    <div class="active-users-panel" id="activeUsersPanel">
+        <div class="active-users-title"><i class="fas fa-users"></i> 접속자</div>
+        <div class="active-users-list" id="activeUsersList">
+            <span class="active-users-loading">로딩...</span>
+        </div>
+    </div>
+
+    <!-- 헤더 -->
+    <header class="header">
+        <div class="header-inner">
+            <div class="logo">
+                <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="AIDocuFlux 로고" class="logo-img">
+                <span>AIDocuFlux</span>
+            </div>
+            <p class="subtitle">목련통합재가센터 · 보고서 작성</p>
+            <div style="display:flex;gap:.5rem;align-items:center">
+                <a href="/" class="btn-doc-list">
+                    <i class="fas fa-file-alt"></i> 내부결재 작성
+                </a>
+                <a href="/evaluation" class="btn-doc-list" style="background:#059669;color:#fff;text-decoration:none">
+                    <i class="fas fa-clipboard-check"></i> 공단평가
+                </a>
+                <div style="width:1px;height:1.4rem;background:rgba(255,255,255,.25);margin:0 .25rem"></div>
+                <span style="font-size:.8rem;color:#e9d5ff;white-space:nowrap">
+                    <i class="fas fa-user-circle" style="margin-right:.25rem"></i>{{ user_name }}
+                </span>
+                <a href="/logout" class="btn-doc-list" style="background:#7c3aed;color:#fff;text-decoration:none">
+                    <i class="fas fa-sign-out-alt"></i> 로그아웃
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-container" style="max-width:1100px">
+
+        <!-- ── 보고서 유형 선택 ── -->
+        <section class="step-section" id="rptStep1">
+            <div class="step-header">
+                <div class="step-badge">1</div>
+                <h2>보고서 유형을 선택하세요</h2>
+            </div>
+
+            <!-- 1단계: 이사회 / 기안서 -->
+            <div class="rpt-type-grid" id="rptMainTypeGrid">
+                <div class="rpt-type-card" onclick="selectMeetingType('이사회')">
+                    <div class="rpt-type-icon" style="background:#1d4ed8"><i class="fas fa-landmark"></i></div>
+                    <div class="rpt-type-name">이사회</div>
+                    <div class="rpt-type-desc">이사회 안건용 결산·예산 보고서</div>
+                </div>
+                <div class="rpt-type-card" onclick="selectMeetingType('기안서')">
+                    <div class="rpt-type-icon" style="background:#0369a1"><i class="fas fa-file-alt"></i></div>
+                    <div class="rpt-type-name">각종 서식</div>
+                    <div class="rpt-type-desc">기안서·사유서·물품구매 등 각종 서식</div>
+                </div>
+                {% if user_role == 'admin' or (user_perms and '재단보고' in user_perms.get('report_types', [])) %}
+                <div class="rpt-type-card" id="fdMonthCard" onclick="openFdMonthPanel(event)">
+                    <div class="rpt-type-icon" style="background:#0f766e"><i class="fas fa-file-signature"></i></div>
+                    <div class="rpt-type-name">재단보고</div>
+                    <div class="rpt-type-desc">월별 업무성과 및 자금현황 재단보고서</div>
+                </div>
+                {% endif %}
+                {% if user_role == 'admin' or (user_perms and '사업계획서' in user_perms.get('report_types', [])) %}
+                <div class="rpt-type-card" id="bpYearCard" onclick="openBizPlanYearPanel(event)">
+                    <div class="rpt-type-icon" style="background:#7c3aed"><i class="fas fa-clipboard-list"></i></div>
+                    <div class="rpt-type-name">사업계획서</div>
+                    <div class="rpt-type-desc">연도별 기관운영 사업계획서 (평가 대비)</div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- 재단보고 월 선택 패널 -->
+            <div id="fdMonthPanel" class="option-panel" style="display:none;border-color:#0f766e">
+                <div class="option-panel-header" style="color:#0f766e">
+                    <span><i class="fas fa-file-signature" style="margin-right:.4rem"></i>재단보고 — 월 선택</span>
+                    <button class="btn-icon" onclick="closeFdMonthPanel()" title="닫기"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="option-list" id="fdMonthPanelList"></div>
+            </div>
+
+            <!-- 사업계획서 연도 선택 패널 -->
+            <div id="bpYearPanel" class="option-panel" style="display:none;border-color:#7c3aed">
+                <div class="option-panel-header" style="color:#7c3aed">
+                    <span><i class="fas fa-clipboard-list" style="margin-right:.4rem"></i>사업계획서 — 연도 선택</span>
+                    <button class="btn-icon" onclick="closeBpYearPanel()" title="닫기"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="option-list" id="bpYearPanelList"></div>
+            </div>
+            <div id="rptBoardSubGrid" style="display:none">
+                <div style="display:flex;align-items:center;gap:.6rem;margin:1.5rem 0 1rem">
+                    <button class="btn btn-sm btn-outline" onclick="backToMainType()" style="padding:.3rem .8rem">
+                        <i class="fas fa-arrow-left"></i> 뒤로
+                    </button>
+                    <span style="font-weight:600;color:var(--gray-700)">이사회 보고서 세부 유형 선택</span>
+                </div>
+                <div class="rpt-type-grid">
+                    <div class="rpt-type-card" onclick="selectReportType('settlement')">
+                        <div class="rpt-type-icon" style="background:#b45309"><i class="fas fa-calculator"></i></div>
+                        <div class="rpt-type-name">세입·세출 결산보고서</div>
+                        <div class="rpt-type-desc">연간 및 분기별 세입·세출 결산 현황 보고</div>
+                    </div>
+                    <div class="rpt-type-card" onclick="selectReportType('budget')">
+                        <div class="rpt-type-icon" style="background:#0369a1"><i class="fas fa-file-invoice-dollar"></i></div>
+                        <div class="rpt-type-name">세입세출예산서</div>
+                        <div class="rpt-type-desc">차년도 예산 편성 보고서</div>
+                    </div>
+                    <div class="rpt-type-card" onclick="selectReportType('supplementary')">
+                        <div class="rpt-type-icon" style="background:#0f766e"><i class="fas fa-file-invoice"></i></div>
+                        <div class="rpt-type-name">세입세출추경예산서</div>
+                        <div class="rpt-type-desc">추가경정예산 편성 및 변경 현황 보고</div>
+                    </div>
+                    <div class="rpt-type-card" onclick="selectReportType('special')">
+                        <div class="rpt-type-icon" style="background:#7c3aed"><i class="fas fa-coins"></i></div>
+                        <div class="rpt-type-name">특별회계 결산보고서</div>
+                        <div class="rpt-type-desc">사업별·특별회계 세입·세출 결산 현황</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ══ 기안서 작성 ══ -->
+        <section class="step-section" id="gianserSection" style="display:none">
+            <div class="step-header">
+                <div class="step-badge"><i class="fas fa-file-alt"></i></div>
+                <h2>기안서 작성</h2>
+                <button class="btn btn-sm btn-outline" onclick="openGianserHistory()" style="margin-left:auto">
+                    <i class="fas fa-history"></i> 저장 이력
+                </button>
+                <button class="btn btn-sm btn-outline" onclick="backToRptStep1()" style="margin-left:.5rem">
+                    <i class="fas fa-arrow-left"></i> 유형 선택으로
+                </button>
+            </div>
+
+            <!-- 사업 선택 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-building"></i> 사업 선택</h3>
+                <div class="gianser-svc-btns">
+                    <button type="button" class="gianser-svc-btn active" data-gsvc="주간보호" onclick="selectGianserSvc(this)">
+                        <i class="fas fa-house-user"></i> 목련주간보호
+                    </button>
+                    <button type="button" class="gianser-svc-btn" data-gsvc="방문요양" onclick="selectGianserSvc(this)">
+                        <i class="fas fa-hand-holding-heart"></i> 방문요양
+                    </button>
+                    <button type="button" class="gianser-svc-btn" data-gsvc="방문목욕" onclick="selectGianserSvc(this)">
+                        <i class="fas fa-bath"></i> 방문목욕
+                    </button>
+                </div>
+            </div>
+
+            <!-- 목적별 빠른 작성 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-magic"></i> 목적별 빠른 작성</h3>
+                <p style="font-size:.82rem;color:var(--gray-500);margin-bottom:.8rem">카테고리를 선택하면 제목과 상세내용이 자동 입력됩니다</p>
+                <div class="gianser-purpose-grid">
+                    <button class="gianser-purpose-btn" onclick="openPurposePanel('물품구매')">
+                        <i class="fas fa-shopping-cart" style="color:#b45309"></i>
+                        <span>물품구매</span>
+                    </button>
+                    <button class="gianser-purpose-btn" onclick="openPurposePanel('시설보수')">
+                        <i class="fas fa-tools" style="color:#047857"></i>
+                        <span>시설보수</span>
+                    </button>
+                    <button class="gianser-purpose-btn" onclick="openPurposePanel('차량관련')">
+                        <i class="fas fa-car" style="color:#2563eb"></i>
+                        <span>차량관련</span>
+                    </button>
+                    <button class="gianser-purpose-btn" onclick="openPurposePanel('행사프로그램')">
+                        <i class="fas fa-calendar-check" style="color:#7c3aed"></i>
+                        <span>행사·프로그램</span>
+                    </button>
+                    <button class="gianser-purpose-btn" onclick="openPurposePanel('교육연수')">
+                        <i class="fas fa-graduation-cap" style="color:#0369a1"></i>
+                        <span>교육·연수</span>
+                    </button>
+                    <button class="gianser-purpose-btn" onclick="openPurposePanel('사유서')">
+                        <i class="fas fa-file-signature" style="color:#dc2626"></i>
+                        <span>사유서</span>
+                    </button>
+                    <button class="gianser-purpose-btn" onclick="openPurposePanel('위임장')">
+                        <i class="fas fa-file-contract" style="color:#7c3aed"></i>
+                        <span>위임장</span>
+                    </button>
+                    <button class="gianser-purpose-btn" onclick="openPurposePanel('기타')">
+                        <i class="fas fa-pen" style="color:#475569"></i>
+                        <span>기타(직접입력)</span>
+                    </button>
+                </div>
+                <div id="gianserPurposePanel" style="display:none;margin-top:.8rem">
+                    <div id="gianserPurposeItems" class="gianser-sub-items"></div>
+                </div>
+            </div>
+
+            <!-- 기안 정보 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-user-edit"></i> 기안 정보</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>기안자 직책</label>
+                        <input type="text" id="gianserPosition" class="form-control" value="국장">
+                    </div>
+                    <div class="form-group">
+                        <label>기안자 성명</label>
+                        <input type="text" id="gianserName" class="form-control" value="강유근">
+                    </div>
+                    <div class="form-group">
+                        <label>기안일자</label>
+                        <input type="text" id="gianserDate" class="form-control" value="{{ today }}">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top:.5rem">
+                    <label>제 목</label>
+                    <input type="text" id="gianserTitle" class="form-control" placeholder="기안서 제목을 입력하세요">
+                </div>
+                <!-- 일반 상세내용 (물품구매 외 카테고리) -->
+                <div id="gianserBodyWrap" class="form-group" style="margin-top:.5rem">
+                    <label>상세내용</label>
+                    <textarea id="gianserBody" class="form-control" rows="8" placeholder="상세내용을 입력하세요" style="resize:vertical;white-space:pre-wrap"></textarea>
+                </div>
+
+                <!-- 위임장 전용 구조화 폼 -->
+                <div id="wiimjangFormWrap" style="display:none;margin-top:.5rem">
+                    <div class="wij-section-label">위임자(본인)</div>
+                    <div class="wij-row">
+                        <div class="wij-field"><label>성 명</label><input type="text" id="wijDonorName" class="form-control" placeholder="위임자 이름"></div>
+                        <div class="wij-field"><label>생년월일</label><input type="text" id="wijDonorBirth" class="form-control" placeholder="예) 561220"></div>
+                    </div>
+                    <div class="wij-row">
+                        <div class="wij-field wij-field-full"><label>주 소</label><input type="text" id="wijDonorAddr" class="form-control" placeholder="위임자 주소"></div>
+                    </div>
+                    <div class="wij-row">
+                        <div class="wij-field"><label>전화번호</label><input type="text" id="wijDonorPhone" class="form-control" placeholder="예) 055-000-0000"></div>
+                        <div class="wij-field"><label>위임사유</label>
+                            <select id="wijReason" class="form-control" onchange="toggleWijReasonEtc()">
+                                <option value="거동불편">① 거동불편</option>
+                                <option value="기타">② 기타</option>
+                            </select>
+                        </div>
+                        <div class="wij-field" id="wijReasonEtcWrap" style="display:none"><label>사유 직접입력</label><input type="text" id="wijReasonEtc" class="form-control" placeholder="기타 사유"></div>
+                    </div>
+                    <div class="wij-section-label" style="margin-top:.8rem">위임 내용</div>
+                    <div class="wij-row">
+                        <div class="wij-field wij-field-full"><label>위임 내용</label><textarea id="wijContent" class="form-control" rows="3" placeholder="예) 1. SK텔레콤 일반전화 해지건"></textarea></div>
+                    </div>
+                    <div class="wij-section-label" style="margin-top:.8rem">대리인</div>
+                    <div class="wij-row">
+                        <div class="wij-field"><label>성 명</label><input type="text" id="wijAgentName" class="form-control" placeholder="대리인 이름"></div>
+                        <div class="wij-field"><label>생년월일</label><input type="text" id="wijAgentBirth" class="form-control" placeholder="예) 880218"></div>
+                    </div>
+                    <div class="wij-row">
+                        <div class="wij-field"><label>수급자와 관계</label>
+                            <select id="wijRelation" class="form-control" onchange="toggleWijRelationEtc()">
+                                <option value="친족">① 친족</option>
+                                <option value="이웃">② 이웃</option>
+                                <option value="기타">③ 기타</option>
+                            </select>
+                        </div>
+                        <div class="wij-field" id="wijRelationEtcWrap" style="display:none"><label>관계 직접입력</label><input type="text" id="wijRelationEtc" class="form-control" placeholder="예) 직원"></div>
+                    </div>
+                    <div class="wij-row">
+                        <div class="wij-field wij-field-full"><label>주 소</label><input type="text" id="wijAgentAddr" class="form-control" placeholder="대리인 주소"></div>
+                    </div>
+                    <div class="wij-row">
+                        <div class="wij-field"><label>전화번호 (휴대전화)</label><input type="text" id="wijAgentPhone" class="form-control" placeholder="예) 010-0000-0000"></div>
+                    </div>
+                </div>
+
+                <!-- 물품구매 전용 구조화 폼 -->
+                <div id="purchaseFormWrap" style="display:none;margin-top:.5rem">
+                    <div class="form-group pur-subsection">
+                        <label class="pur-label"><span class="pur-num">1.</span> 구매 사유</label>
+                        <textarea id="purchaseReason" class="form-control" rows="3"
+                            placeholder="구매가 필요한 이유를 간략히 입력하세요"
+                            style="resize:vertical"></textarea>
+                    </div>
+
+                    <div class="form-group pur-subsection" style="margin-top:1rem">
+                        <label class="pur-label"><span class="pur-num">2.</span> 구매 내역
+                            <span class="pur-hint">(품목·수량·단가 입력 시 금액 자동 계산)</span>
+                        </label>
+                        <div class="pur-table-scroll">
+                            <table class="pur-input-table" id="purchaseItemsTable">
+                                <thead>
+                                    <tr>
+                                        <th style="width:2.2rem">No.</th>
+                                        <th>품목명</th>
+                                        <th style="width:5.5rem">수량</th>
+                                        <th style="width:9rem">단가 (원)</th>
+                                        <th style="width:9rem">금액 (원)</th>
+                                        <th style="width:7rem">비고</th>
+                                        <th style="width:2.2rem"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="purchaseItemsTbody"></tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="4" class="pur-total-lbl">합 계</td>
+                                        <td class="pur-total-amt" id="purchaseTotalAmount">0원</td>
+                                        <td colspan="2"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline"
+                            onclick="addPurchaseRow()" style="margin-top:.5rem">
+                            <i class="fas fa-plus"></i> 품목 추가
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 첨부사진 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-image"></i> 첨부사진</h3>
+                <label class="gianser-photo-label" for="gianserPhotoInput">
+                    <i class="fas fa-plus-circle"></i> 사진 추가 (여러 장 가능)
+                </label>
+                <input type="file" id="gianserPhotoInput" accept="image/*" multiple style="display:none" onchange="handleGianserPhotos(this)">
+                <div id="gianserPhotoPreview" class="gianser-photo-grid"></div>
+            </div>
+
+            <div class="action-bar">
+                <button class="btn btn-secondary" onclick="backToRptStep1()">
+                    <i class="fas fa-arrow-left"></i> 이전
+                </button>
+                <button class="btn btn-primary btn-lg" onclick="previewGianser()">
+                    <i class="fas fa-eye"></i> 미리보기 생성
+                </button>
+            </div>
+        </section>
+
+        <!-- ══ 기안서 미리보기 ══ -->
+        <section class="step-section" id="gianserPreviewSection" style="display:none">
+            <div class="step-header">
+                <div class="step-badge"><i class="fas fa-print"></i></div>
+                <h2>기안서 미리보기</h2>
+            </div>
+            <div class="preview-actions">
+                <button class="btn btn-secondary" onclick="backToGianserForm()">
+                    <i class="fas fa-edit"></i> 수정하기
+                </button>
+                <button class="btn btn-info" onclick="saveGianserDraft()" id="btnSaveGianser">
+                    <i class="fas fa-save"></i> 저장하기
+                </button>
+                <button class="btn btn-outline" onclick="openGianserHistory()" id="btnGianserHistory">
+                    <i class="fas fa-history"></i> 저장 이력
+                </button>
+                <button class="btn btn-success" onclick="printGianser()">
+                    <i class="fas fa-print"></i> 인쇄
+                </button>
+                <button class="btn btn-richedit" onclick="openGianserRichEditor()" title="브라우저에서 직접 편집 (서식 있는 텍스트)">
+                    <i class="fas fa-pen-to-square"></i> 리치 편집
+                </button>
+            </div>
+            <div class="preview-container">
+                <div id="gianserPreviewArea"></div>
+            </div>
+        </section>
+
+        <!-- ══ 재단보고 작성 ══ -->
+        <section class="step-section" id="foundationSection" style="display:none">
+            <div class="step-header">
+                <div class="step-badge"><i class="fas fa-file-signature"></i></div>
+                <h2>재단보고서 작성</h2>
+                <button class="btn btn-sm btn-outline" onclick="backToRptStep1Foundation()" style="margin-left:auto">
+                    <i class="fas fa-arrow-left"></i> 유형 선택으로
+                </button>
+            </div>
+
+            <!-- 기준 연월 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-calendar-alt"></i> 보고 기준월</h3>
+                <div class="form-row">
+                    <div class="form-group" style="max-width:140px">
+                        <label>년도</label>
+                        <input type="number" id="fdYear" class="form-control" min="2020" max="2099" value="{{ year }}" onchange="updateFoundationLabels()">
+                    </div>
+                    <div class="form-group" style="max-width:140px">
+                        <label>보고월</label>
+                        <select id="fdMonth" class="form-control" onchange="updateFoundationLabels()">
+                            <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
+                            <option value="4">4월</option><option value="5" selected>5월</option><option value="6">6월</option>
+                            <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
+                            <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 0. 직원회의 참고자료 (인쇄 미포함) -->
+            <div class="form-group-card fd-noprint">
+                <h3><i class="fas fa-table"></i> 직원회의 참고자료
+                    <span class="fd-ref-hint">인쇄 미포함 &middot; 증가/감소 입력 시 2.자금현황 자동 반영</span>
+                </h3>
+
+                <!-- 참고용: 사업별 수입확인 표 (화면 전용, 인쇄 제외) -->
+                <div class="fd-svc-income-wrap" style="margin-bottom:1rem">
+                    <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.4rem">
+                        <i class="fas fa-chart-simple" style="color:#7c3aed"></i>
+                        <strong>사업별 수입 확인 (참고)</strong>
+                    </div>
+                    <div class="fd-svc-income-scroll">
+                        <table class="fd-svc-income-table">
+                            <thead>
+                                <tr><th>사업</th><th style="width:120px">수입</th><th style="width:120px">지출</th><th style="width:120px">수익</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>주간보호</td><td id="svc_day_income" class="text-right">-</td><td id="svc_day_expense" class="text-right">-</td><td id="svc_day_profit" class="text-right">-</td></tr>
+                                <tr><td>방문요양</td><td id="svc_mocare_income" class="text-right">-</td><td id="svc_mocare_expense" class="text-right">-</td><td id="svc_mocare_profit" class="text-right">-</td></tr>
+                                <tr><td>방문목욕</td><td id="svc_mobath_income" class="text-right">-</td><td id="svc_mobath_expense" class="text-right">-</td><td id="svc_mobath_profit" class="text-right">-</td></tr>
+                                <!-- '기타' 행 제거 (화면 전용 표에서 제외) -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="fd-ref-grid">
+                    <!-- 올해 -->
+                    <div>
+                        <div class="fd-ref-year-label" id="fdRefCurLabel">2026년</div>
+                        <table class="fd-ref-table">
+                            <thead><tr><th>거래처명</th><th>전일잔액</th><th>증가</th><th>감소</th><th>금일잔액</th></tr></thead>
+                            <tbody>
+                                <tr><td class="fd-ref-lbl">방문목욕본인부담금</td><td><input id="ref_cur_mobath_copay_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mobath_copay')"></td><td><input id="ref_cur_mobath_copay_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mobath_copay');syncRefToFin()"></td><td><input id="ref_cur_mobath_copay_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mobath_copay');syncRefToFin()"></td><td id="ref_cur_mobath_copay_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">방문목욕잡수입</td><td><input id="ref_cur_mobath_misc_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mobath_misc')"></td><td><input id="ref_cur_mobath_misc_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mobath_misc');syncRefToFin()"></td><td><input id="ref_cur_mobath_misc_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mobath_misc');syncRefToFin()"></td><td id="ref_cur_mobath_misc_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">방문목욕장기요양</td><td><input id="ref_cur_mobath_lterm_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mobath_lterm')"></td><td><input id="ref_cur_mobath_lterm_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mobath_lterm');syncRefToFin()"></td><td><input id="ref_cur_mobath_lterm_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mobath_lterm');syncRefToFin()"></td><td id="ref_cur_mobath_lterm_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">방문요양본인부담금</td><td><input id="ref_cur_mocare_copay_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mocare_copay')"></td><td><input id="ref_cur_mocare_copay_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mocare_copay');syncRefToFin()"></td><td><input id="ref_cur_mocare_copay_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mocare_copay');syncRefToFin()"></td><td id="ref_cur_mocare_copay_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">방문요양잡수입</td><td><input id="ref_cur_mocare_misc_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mocare_misc')"></td><td><input id="ref_cur_mocare_misc_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mocare_misc');syncRefToFin()"></td><td><input id="ref_cur_mocare_misc_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mocare_misc');syncRefToFin()"></td><td id="ref_cur_mocare_misc_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">방문요양장기요양</td><td><input id="ref_cur_mocare_lterm_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mocare_lterm')"></td><td><input id="ref_cur_mocare_lterm_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mocare_lterm');syncRefToFin()"></td><td><input id="ref_cur_mocare_lterm_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','mocare_lterm');syncRefToFin()"></td><td id="ref_cur_mocare_lterm_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">보조금(인건비)</td><td><input id="ref_cur_subsidy_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','subsidy')"></td><td><input id="ref_cur_subsidy_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','subsidy');syncRefToFin()"></td><td><input id="ref_cur_subsidy_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','subsidy');syncRefToFin()"></td><td id="ref_cur_subsidy_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">주간보호본인부담금</td><td><input id="ref_cur_day_copay_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','day_copay')"></td><td><input id="ref_cur_day_copay_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','day_copay');syncRefToFin()"></td><td><input id="ref_cur_day_copay_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','day_copay');syncRefToFin()"></td><td id="ref_cur_day_copay_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">주간보호잡수입</td><td><input id="ref_cur_day_misc_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','day_misc')"></td><td><input id="ref_cur_day_misc_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','day_misc');syncRefToFin()"></td><td><input id="ref_cur_day_misc_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','day_misc');syncRefToFin()"></td><td id="ref_cur_day_misc_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">주간보호장기요양</td><td><input id="ref_cur_day_lterm_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','day_lterm')"></td><td><input id="ref_cur_day_lterm_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','day_lterm');syncRefToFin()"></td><td><input id="ref_cur_day_lterm_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','day_lterm');syncRefToFin()"></td><td id="ref_cur_day_lterm_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">직원식비</td><td><input id="ref_cur_meal_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','meal')"></td><td><input id="ref_cur_meal_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','meal');syncRefToFin()"></td><td><input id="ref_cur_meal_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','meal');syncRefToFin()"></td><td id="ref_cur_meal_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">후원금</td><td><input id="ref_cur_donation_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','donation')"></td><td><input id="ref_cur_donation_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','donation');syncRefToFin()"></td><td><input id="ref_cur_donation_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('cur','donation');syncRefToFin()"></td><td id="ref_cur_donation_bal" class="fd-ref-bal">-</td></tr>
+                                <tr class="fd-ref-total-row"><td class="fd-ref-lbl">＜소 계＞</td><td id="ref_cur_total_prev" class="fd-ref-bal">-</td><td id="ref_cur_total_inc" class="fd-ref-bal">-</td><td id="ref_cur_total_dec" class="fd-ref-bal">-</td><td id="ref_cur_total_bal" class="fd-ref-bal">-</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- 전년도 -->
+                    <div>
+                        <div class="fd-ref-year-label" id="fdRefPrevLabel">2025년</div>
+                        <table class="fd-ref-table">
+                            <thead><tr><th>거래처명</th><th>전일잔액</th><th>증가</th><th>감소</th><th>금일잔액</th></tr></thead>
+                            <tbody>
+                                <tr><td class="fd-ref-lbl">방문목욕본인부담금</td><td><input id="ref_prev_mobath_copay_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mobath_copay')"></td><td><input id="ref_prev_mobath_copay_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mobath_copay');syncRefToFin()"></td><td><input id="ref_prev_mobath_copay_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mobath_copay');syncRefToFin()"></td><td id="ref_prev_mobath_copay_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">방문목욕잡수입</td><td><input id="ref_prev_mobath_misc_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mobath_misc')"></td><td><input id="ref_prev_mobath_misc_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mobath_misc');syncRefToFin()"></td><td><input id="ref_prev_mobath_misc_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mobath_misc');syncRefToFin()"></td><td id="ref_prev_mobath_misc_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">방문목욕장기요양</td><td><input id="ref_prev_mobath_lterm_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mobath_lterm')"></td><td><input id="ref_prev_mobath_lterm_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mobath_lterm');syncRefToFin()"></td><td><input id="ref_prev_mobath_lterm_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mobath_lterm');syncRefToFin()"></td><td id="ref_prev_mobath_lterm_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">방문요양본인부담금</td><td><input id="ref_prev_mocare_copay_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mocare_copay')"></td><td><input id="ref_prev_mocare_copay_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mocare_copay');syncRefToFin()"></td><td><input id="ref_prev_mocare_copay_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mocare_copay');syncRefToFin()"></td><td id="ref_prev_mocare_copay_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">방문요양잡수입</td><td><input id="ref_prev_mocare_misc_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mocare_misc')"></td><td><input id="ref_prev_mocare_misc_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mocare_misc');syncRefToFin()"></td><td><input id="ref_prev_mocare_misc_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mocare_misc');syncRefToFin()"></td><td id="ref_prev_mocare_misc_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">방문요양장기요양</td><td><input id="ref_prev_mocare_lterm_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mocare_lterm')"></td><td><input id="ref_prev_mocare_lterm_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mocare_lterm');syncRefToFin()"></td><td><input id="ref_prev_mocare_lterm_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','mocare_lterm');syncRefToFin()"></td><td id="ref_prev_mocare_lterm_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">보조금(인건비)</td><td><input id="ref_prev_subsidy_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','subsidy')"></td><td><input id="ref_prev_subsidy_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','subsidy');syncRefToFin()"></td><td><input id="ref_prev_subsidy_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','subsidy');syncRefToFin()"></td><td id="ref_prev_subsidy_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">주간보호본인부담금</td><td><input id="ref_prev_day_copay_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','day_copay')"></td><td><input id="ref_prev_day_copay_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','day_copay');syncRefToFin()"></td><td><input id="ref_prev_day_copay_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','day_copay');syncRefToFin()"></td><td id="ref_prev_day_copay_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">주간보호잡수입</td><td><input id="ref_prev_day_misc_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','day_misc')"></td><td><input id="ref_prev_day_misc_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','day_misc');syncRefToFin()"></td><td><input id="ref_prev_day_misc_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','day_misc');syncRefToFin()"></td><td id="ref_prev_day_misc_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">주간보호장기요양</td><td><input id="ref_prev_day_lterm_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','day_lterm')"></td><td><input id="ref_prev_day_lterm_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','day_lterm');syncRefToFin()"></td><td><input id="ref_prev_day_lterm_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','day_lterm');syncRefToFin()"></td><td id="ref_prev_day_lterm_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">직원식비</td><td><input id="ref_prev_meal_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','meal')"></td><td><input id="ref_prev_meal_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','meal');syncRefToFin()"></td><td><input id="ref_prev_meal_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','meal');syncRefToFin()"></td><td id="ref_prev_meal_bal" class="fd-ref-bal">-</td></tr>
+                                <tr><td class="fd-ref-lbl">후원금</td><td><input id="ref_prev_donation_prev" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','donation')"></td><td><input id="ref_prev_donation_inc" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','donation');syncRefToFin()"></td><td><input id="ref_prev_donation_dec" class="fd-ref-input" type="text" oninput="fdRefFmt(this);fdRefCalcBal('prev','donation');syncRefToFin()"></td><td id="ref_prev_donation_bal" class="fd-ref-bal">-</td></tr>
+                                <tr class="fd-ref-total-row"><td class="fd-ref-lbl">＜소 계＞</td><td id="ref_prev_total_prev" class="fd-ref-bal">-</td><td id="ref_prev_total_inc" class="fd-ref-bal">-</td><td id="ref_prev_total_dec" class="fd-ref-bal">-</td><td id="ref_prev_total_bal" class="fd-ref-bal">-</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1. 업무결과 및 활동계획 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-tasks"></i> 1. 업무결과 및 활동계획 <span id="fdActLabelHint" style="font-weight:400;font-size:.82rem;color:#64748b"></span></h3>
+                <div class="fd-table-wrap">
+                    <table class="fd-act-input-table">
+                        <colgroup>
+                            <col style="width:2.8rem">
+                            <col style="width:13%">
+                            <col style="width:20%">
+                            <col style="width:25%">
+                            <col style="width:19%">
+                            <col>
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th rowspan="3" id="fdActYearCell">{{ year }}년</th>
+                                <th colspan="3" id="fdActResultHead">N월 업무결과(실적)</th>
+                                <th colspan="2" id="fdActPlanHead">N+1월 업무계획</th>
+                            </tr>
+                            <tr>
+                                <th colspan="2">방문 단체</th>
+                                <th rowspan="2">업무내용</th>
+                                <th rowspan="2">업무계획</th>
+                                <th rowspan="2">특이사항</th>
+                            </tr>
+                            <tr><th>단체명</th><th>활동내용</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td class="text-center fd-row-num">1</td>
+                                <td><textarea id="fd_a1_group" class="fd-cell-ta" rows="3"></textarea></td>
+                                <td><textarea id="fd_a1_act"   class="fd-cell-ta" rows="3"></textarea></td>
+                                <td><textarea id="fd_a1_work"  class="fd-cell-ta fd-default-work" rows="3"></textarea></td>
+                                <td><textarea id="fd_a1_plan"  class="fd-cell-ta" rows="3"></textarea></td>
+                                <td rowspan="5"><textarea id="fd_a1_note"  class="fd-cell-ta fd-note-merged" rows="18"></textarea></td></tr>
+                            <tr><td class="text-center fd-row-num">2</td>
+                                <td><textarea id="fd_a2_group" class="fd-cell-ta" rows="3"></textarea></td>
+                                <td><textarea id="fd_a2_act"   class="fd-cell-ta" rows="3"></textarea></td>
+                                <td><textarea id="fd_a2_work"  class="fd-cell-ta fd-default-work" rows="3"></textarea></td>
+                                <td><textarea id="fd_a2_plan"  class="fd-cell-ta" rows="3"></textarea></td></tr>
+                            <tr><td class="text-center fd-row-num">3</td>
+                                <td><textarea id="fd_a3_group" class="fd-cell-ta" rows="3"></textarea></td>
+                                <td><textarea id="fd_a3_act"   class="fd-cell-ta" rows="3"></textarea></td>
+                                <td><textarea id="fd_a3_work"  class="fd-cell-ta fd-default-work" rows="3"></textarea></td>
+                                <td><textarea id="fd_a3_plan"  class="fd-cell-ta" rows="3"></textarea></td></tr>
+                            <tr><td class="text-center fd-row-num">4</td>
+                                <td><textarea id="fd_a4_group" class="fd-cell-ta" rows="3"></textarea></td>
+                                <td><textarea id="fd_a4_act"   class="fd-cell-ta" rows="3"></textarea></td>
+                                <td><textarea id="fd_a4_work"  class="fd-cell-ta fd-default-work" rows="3"></textarea></td>
+                                <td><textarea id="fd_a4_plan"  class="fd-cell-ta" rows="3"></textarea></td></tr>
+                            <tr><td class="text-center fd-row-num">5</td>
+                                <td><textarea id="fd_a5_group" class="fd-cell-ta" rows="3"></textarea></td>
+                                <td><textarea id="fd_a5_act"   class="fd-cell-ta" rows="3"></textarea></td>
+                                <td><textarea id="fd_a5_work"  class="fd-cell-ta fd-default-work" rows="3"></textarea></td>
+                                <td><textarea id="fd_a5_plan"  class="fd-cell-ta" rows="3"></textarea></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 2. 자금현황 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-coins"></i> 2. 자금현황</h3>
+                <div class="fd-table-wrap">
+                    <table class="fd-fin-input-table">
+                        <thead>
+                            <tr>
+                                <th rowspan="2" style="min-width:110px">계정</th>
+                                <th colspan="4">수입</th>
+                                <th colspan="4">지출</th>
+                            </tr>
+                            <tr>
+                                <th id="fdYr1H1" style="min-width:95px">25년</th>
+                                <th id="fdYr2H1" style="min-width:85px">26년</th>
+                                <th style="min-width:80px">증감액</th>
+                                <th style="min-width:60px">증감율</th>
+                                <th id="fdYr1H2" style="min-width:95px">25년</th>
+                                <th id="fdYr2H2" style="min-width:85px">26년</th>
+                                <th style="min-width:80px">증감액</th>
+                                <th style="min-width:60px">증감율</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>장기요양공단</td>
+                                <td><input id="fd_nursing_rp" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('nursing')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_nursing_rc" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('nursing')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_nursing_rd" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_nursing_rr" class="fd-calc-cell text-center">-</td>
+                                <td><input id="fd_nursing_ep" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('nursing')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_nursing_ec" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('nursing')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_nursing_ed" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_nursing_er" class="fd-calc-cell text-center">-</td></tr>
+                            <tr><td>보조금(인건비)</td>
+                                <td><input id="fd_subsidy_rp" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('subsidy')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_subsidy_rc" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('subsidy')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_subsidy_rd" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_subsidy_rr" class="fd-calc-cell text-center">-</td>
+                                <td><input id="fd_subsidy_ep" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('subsidy')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_subsidy_ec" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('subsidy')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_subsidy_ed" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_subsidy_er" class="fd-calc-cell text-center">-</td></tr>
+                            <tr><td>본인부담금</td>
+                                <td><input id="fd_copay_rp" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('copay')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_copay_rc" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('copay')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_copay_rd" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_copay_rr" class="fd-calc-cell text-center">-</td>
+                                <td><input id="fd_copay_ep" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('copay')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_copay_ec" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('copay')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_copay_ed" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_copay_er" class="fd-calc-cell text-center">-</td></tr>
+                            <tr><td>잡 수 입</td>
+                                <td><input id="fd_misc_rp" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('misc')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_misc_rc" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('misc')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_misc_rd" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_misc_rr" class="fd-calc-cell text-center">-</td>
+                                <td><input id="fd_misc_ep" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('misc')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_misc_ec" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('misc')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_misc_ed" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_misc_er" class="fd-calc-cell text-center">-</td></tr>
+                            <tr><td>직 원 식 비</td>
+                                <td><input id="fd_meal_rp" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('meal')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_meal_rc" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('meal')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_meal_rd" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_meal_rr" class="fd-calc-cell text-center">-</td>
+                                <td><input id="fd_meal_ep" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('meal')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_meal_ec" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('meal')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_meal_ed" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_meal_er" class="fd-calc-cell text-center">-</td></tr>
+                            <tr><td>후 원 금</td>
+                                <td><input id="fd_donation_rp" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('donation')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_donation_rc" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('donation')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_donation_rd" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_donation_rr" class="fd-calc-cell text-center">-</td>
+                                <td><input id="fd_donation_ep" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('donation')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_donation_ec" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('donation')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_donation_ed" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_donation_er" class="fd-calc-cell text-center">-</td></tr>
+                            <tr class="fd-subtotal-row">
+                                <td class="text-center">＜ 소 계 ＞</td>
+                                <td id="fd_sub1_rp" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub1_rc" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub1_rd" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub1_rr" class="fd-calc-cell text-center">-</td>
+                                <td id="fd_sub1_ep" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub1_ec" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub1_ed" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub1_er" class="fd-calc-cell text-center">-</td></tr>
+                            <tr><td>통합돌봄</td>
+                                <td><input id="fd_unified_rp" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('unified')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_unified_rc" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('unified')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_unified_rd" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_unified_rr" class="fd-calc-cell text-center">-</td>
+                                <td><input id="fd_unified_ep" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('unified')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_unified_ec" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('unified')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_unified_ed" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_unified_er" class="fd-calc-cell text-center">-</td></tr>
+                            <tr><td>통합돌봄 자부담</td>
+                                <td><input id="fd_uself_rp" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('uself')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_uself_rc" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('uself')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_uself_rd" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_uself_rr" class="fd-calc-cell text-center">-</td>
+                                <td><input id="fd_uself_ep" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('uself')" onfocus="fdClearZero(this)"></td>
+                                <td><input id="fd_uself_ec" class="fd-amt-input" type="text" oninput="fdFmt(this);fdCalcRow('uself')" onfocus="fdClearZero(this)"></td>
+                                <td id="fd_uself_ed" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_uself_er" class="fd-calc-cell text-center">-</td></tr>
+                            <tr class="fd-subtotal-row">
+                                <td class="text-center">＜ 소 계 ＞</td>
+                                <td id="fd_sub2_rp" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub2_rc" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub2_rd" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub2_rr" class="fd-calc-cell text-center">-</td>
+                                <td id="fd_sub2_ep" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub2_ec" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub2_ed" class="fd-calc-cell text-right">-</td>
+                                <td id="fd_sub2_er" class="fd-calc-cell text-center">-</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 3. 어르신 현황 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-user-friends"></i> 3. 어르신 현황</h3>
+                <table class="fd-elder-input-table" style="max-width:380px">
+                    <thead><tr><th>구분</th><th>정원</th><th>현원</th></tr></thead>
+                    <tbody>
+                        <tr><td>주간보호</td>
+                            <td><input id="fd_elder_jukan_q" class="form-control text-center" value="50"></td>
+                            <td><input id="fd_elder_jukan_c" class="form-control text-center" placeholder=""></td></tr>
+                        <tr><td>방문요양</td>
+                            <td><input id="fd_elder_visit_q" class="form-control text-center" value="-"></td>
+                            <td><input id="fd_elder_visit_c" class="form-control text-center" placeholder="명"></td></tr>
+                        <tr><td>방문목욕</td>
+                            <td><input id="fd_elder_bath_q" class="form-control text-center" value="-"></td>
+                            <td><input id="fd_elder_bath_c" class="form-control text-center" placeholder="건"></td></tr>
+                        <tr><td>통합돌봄</td>
+                            <td><input id="fd_elder_unif_q" class="form-control text-center" value="-"></td>
+                            <td><input id="fd_elder_unif_c" class="form-control text-center" placeholder="건"></td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="action-bar">
+                <button class="btn btn-secondary" onclick="backToRptStep1Foundation()">
+                    <i class="fas fa-arrow-left"></i> 이전
+                </button>
+                <button class="btn btn-outline" onclick="openFdDraftModal()">
+                    <i class="fas fa-folder-open"></i> 불러오기
+                </button>
+                <button class="btn btn-success" onclick="saveFdDraft()">
+                    <i class="fas fa-save"></i> 저장하기
+                </button>
+                <button class="btn btn-primary btn-lg" onclick="previewFoundation()">
+                    <i class="fas fa-eye"></i> 미리보기 생성
+                </button>
+            </div>
+        </section>
+
+        <!-- ══ 재단보고 저장 목록 모달 ══ -->
+        <div class="modal-overlay" id="fdDraftModal" style="display:none" onclick="if(event.target===this)closeFdDraftModal()">
+            <div class="modal-box">
+                <div class="modal-header">
+                    <h2><i class="fas fa-folder-open"></i> 저장된 재단보고 불러오기</h2>
+                    <button class="modal-close" onclick="closeFdDraftModal()">&times;</button>
+                </div>
+                <div id="fdDraftList" class="tmgr-list"></div>
+            </div>
+        </div>
+
+        <!-- ══ 재단보고 미리보기 ══ -->
+        <section class="step-section" id="foundationPreviewSection" style="display:none">
+            <div class="step-header">
+                <div class="step-badge"><i class="fas fa-print"></i></div>
+                <h2>재단보고서 미리보기</h2>
+            </div>
+            <div class="preview-actions">
+                <button class="btn btn-secondary" onclick="backToFoundationForm()">
+                    <i class="fas fa-edit"></i> 수정하기
+                </button>
+                <button class="btn btn-success" onclick="printFoundation()">
+                    <i class="fas fa-print"></i> 인쇄
+                </button>
+                <button class="btn btn-it-mode-btn" onclick="toggleTableEditMode()" title="테이블 편집 모드 (더블클릭으로 셀 편집)">
+                    <i class="fas fa-table"></i> <span>테이블 편집</span>
+                </button>
+                <button class="btn btn-richedit" onclick="openFoundationRichEditor()" title="브라우저에서 직접 편집 (서식 있는 텍스트)">
+                    <i class="fas fa-pen-to-square"></i> 리치 편집
+                </button>
+                <button class="btn btn-outline btn-sm" onclick="resetFoundationRichEditor()" title="저장된 리치편집 템플릿을 초기화하고 원본으로 복원" style="font-size:.8rem">
+                    <i class="fas fa-undo"></i> 템플릿 초기화
+                </button>
+            </div>
+            <div class="preview-container">
+                <div id="foundationPreview"></div>
+                <div class="note-toggle-btn fd-noprint">
+                    <button class="btn" id="fdNoteToggleBtn" onclick="toggleFdNoteMode()">메모</button>
+                    <button class="btn" id="fdNoteHideBtn" onclick="toggleFdNotesVisibility()" title="화면에서 메모 숨기기">숨김</button>
+                    <button class="btn" id="fdNotePrintBtn" onclick="toggleFdNotesPrint()" title="인쇄시에 메모 포함">인쇄포함</button>
+                    <button class="btn" id="fdNoteClearBtn" onclick="clearAllFdNotes()" title="모든 메모 삭제">모두삭제</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ══ 사업계획서 작성 ══ -->
+        <section class="step-section" id="bizplanSection" style="display:none">
+            <div class="step-header">
+                <div class="step-badge"><i class="fas fa-clipboard-list"></i></div>
+                <h2>사업계획서 작성</h2>
+                <button class="btn btn-sm btn-outline" onclick="backToRptStep1BizPlan()" style="margin-left:auto">
+                    <i class="fas fa-arrow-left"></i> 유형 선택으로
+                </button>
+            </div>
+
+            <!-- 기본 정보 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-info-circle"></i> 기본 정보</h3>
+                <div class="form-row">
+                    <div class="form-group" style="max-width:120px">
+                        <label>연도</label>
+                        <input type="number" id="bpYear" class="form-control" min="2020" max="2099" value="{{ year }}" onchange="bpUpdateHeads()">
+                    </div>
+                    <div class="form-group">
+                        <label>법인명</label>
+                        <input type="text" id="bpCorpName" class="form-control" value="사회복지법인 갈릴리사랑의집">
+                    </div>
+                    <div class="form-group">
+                        <label>시설명</label>
+                        <input type="text" id="bpFacName" class="form-control" value="목련통합재가센터">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>법인대표</label>
+                        <input type="text" id="bpCorpRep" class="form-control" value="이종삼">
+                    </div>
+                    <div class="form-group">
+                        <label>시설장</label>
+                        <input type="text" id="bpDirector" class="form-control" value="유명우">
+                    </div>
+                    <div class="form-group">
+                        <label>작성일</label>
+                        <input type="text" id="bpWriteDate" class="form-control" value="{{ today }}">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1. 기관개요 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-building"></i> 1. 기관개요</h3>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">기관개요 설명</h4>
+                    <textarea id="bpProjDesc" class="form-control" rows="2">노인장기요양보험법에 의한 장기요양급여 수급자에게 인력과 시설을 갖추어 주·야간보호 장기요양급여 제공</textarea>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">1-1 일반현황</h4>
+                    <div class="form-row">
+                        <div class="form-group"><label>기관번호</label><input type="text" id="bpFacNo" class="form-control" value="2-48310-00059"></div>
+                        <div class="form-group"><label>급여종류</label><input type="text" id="bpServiceTypes" class="form-control" value="주야간보호"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group"><label>전화</label><input type="text" id="bpTel" class="form-control" value="055-736-3700"></div>
+                        <div class="form-group"><label>FAX</label><input type="text" id="bpFax" class="form-control" value="055-736-3701"></div>
+                    </div>
+                    <div class="form-group"><label>기관주소</label><input type="text" id="bpAddress" class="form-control" value="경남 거제시 거제면 거제남서로 3568"></div>
+                    <div class="form-row" style="margin-top:.3rem">
+                        <div class="form-group" style="max-width:110px"><label>입소정원(명)</label><input type="number" id="bpCapacity" class="form-control" value="50"></div>
+                        <div class="form-group" style="max-width:140px"><label>지정일자</label><input type="text" id="bpDesignationDate" class="form-control" value="" placeholder="예) 2010-01-01"></div>
+                    </div>
+
+                    <!-- 시설현황 -->
+                    <h4 class="bp-sub-title">1-2 시설현황</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr>
+                                <th style="width:22%">구분</th>
+                                <th>생활실</th><th>사무실</th><th>프로그램실</th>
+                                <th>식당 및<br>조리실</th><th>화장실</th><th>목욕실 및<br>세탁장</th>
+                                <th style="width:44px"></th>
+                            </tr></thead>
+                            <tbody id="bpFacStatusTbody"></tbody>
+                        </table>
+                        <button type="button" class="bp-add-row-btn" onclick="bpAddFacStatusRow()"><i class="fas fa-plus"></i> 행 추가</button>
+                    </div>
+
+                    <!-- 시설규모 및 설비현황 -->
+                    <h4 class="bp-sub-title">시설규모 및 설비현황</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:12%">구분</th><th style="width:15%">면적(m²)</th><th style="width:15%">면적(평)</th><th>설비현황</th><th style="width:44px"></th></tr></thead>
+                            <tbody id="bpFacScaleTbody"></tbody>
+                        </table>
+                        <button type="button" class="bp-add-row-btn" onclick="bpAddFacScaleRow()"><i class="fas fa-plus"></i> 행 추가</button>
+                    </div>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">1-3 인력현황</h4>
+                    <div class="form-row" style="flex-wrap:wrap;gap:.4rem">
+                        <div class="form-group" style="max-width:90px"><label>원장</label><input type="number" id="bpStaff0" class="form-control" value="1"></div>
+                        <div class="form-group" style="max-width:100px"><label>사회복지사</label><input type="number" id="bpStaff1" class="form-control" value="2"></div>
+                        <div class="form-group" style="max-width:105px"><label>요양보호사</label><input type="number" id="bpStaff2" class="form-control" value="15"></div>
+                        <div class="form-group" style="max-width:140px"><label>간호(조무)사</label><input type="number" id="bpStaff3" class="form-control" value="2"></div>
+                        <div class="form-group" style="max-width:110px"><label>영양사·조리원</label><input type="number" id="bpStaff4" class="form-control" value="2"></div>
+                        <div class="form-group" style="max-width:90px"><label>보조원</label><input type="number" id="bpStaff5" class="form-control" value="2"></div>
+                        <div class="form-group" style="max-width:90px"><label>사무원</label><input type="number" id="bpStaff6" class="form-control" value="1"></div>
+                    </div>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">1-4 조직 및 업무분장</h4>
+                    <div class="bp-orgchart-toolbar">
+                        <span class="bp-oc-mode-label">🖱 더블클릭: 편집 | 드래그: 위치 이동</span>
+                        <span class="bp-oc-sep"></span>
+                        <button type="button" class="btn btn-sm btn-outline" onclick="bpResetOrgChart()" title="기본 조직도로 초기화"><i class="fas fa-undo"></i> 초기화</button>
+                    </div>
+                    <div class="bp-orgchart-wrap">
+                        <textarea id="bpOrgChart" class="form-control bp-orgchart-input" rows="16" style="font-family:'Consolas','Courier New',monospace;font-size:.8rem;line-height:1.6;display:none">법인이사회
+├ 원장
+│  ├ >>운영위원회
+│  ├ >>인사위원회
+│  ├ 주간보호서비스
+│  │  ├ 복지행정팀 — 사회복지사, 사무원
+│  │  ├ 요양생활팀 — 요양보호사
+│  │  ├ 의료재활팀 — 간호조무사
+│  │  ├ 영양관리팀 — 영양사, 조리원
+│  │  └ 시설지원팀 — 보조원
+│  ├ 방문요양서비스
+│  │  └ 재가지원팀 — 사회복지사, 요양보호사
+│  └ 방문목욕서비스
+│     └ 방문목욕팀 — 요양보호사</textarea>
+                        <div class="bp-orgchart-preview" id="bpOrgChartPreview" style="display:none"></div>
+                        <div class="bp-orgchart-visual" id="bpOrgChartVisual" style="display:none"></div>
+                        <div class="bp-orgchart-reactflow" id="bpOrgChartReact"></div>
+                    </div>
+                    <div class="bp-teamwork-wrap" style="margin-top:1.2rem">
+                        <h4 class="bp-sub-title" style="display:flex;align-items:center;gap:.4rem"><i class="fas fa-tasks" style="color:#1e4d8c"></i> 팀별 업무분장</h4>
+                        <div class="bp-table-wrap">
+                            <table class="bp-input-table">
+                                <thead><tr><th style="width:14%">팀 그룹</th><th>업무 내용</th></tr></thead>
+                                <tbody id="bpTeamWorkTbody">
+                                    <!-- JS로 채움 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">1-5 기관 연혁</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:18%">연도</th><th>내역</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpHistoryTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpHistoryRow()" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+            </div>
+
+            <!-- 2. 사업개요 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-users"></i> 2. 사업개요</h3>
+                <div class="bp-subsection">
+                    <div class="form-group">
+                        <label>2-1 사업대상</label>
+                        <textarea id="bpTarget1" class="form-control" rows="3">- 「노인장기요양보험법」 제15조에 따른 수급자(장기요양급여수급자)
+- 65세 이상 기초수급자 및 부양의무자로부터 적절한 부양을 받지 못하는 자
+- 노인장기요양등급자 중 재가급여를 인정받은 자</textarea>
+                    </div>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">2-2 사업목표</h4>
+                    <textarea id="bpGoalDesc" class="form-control" rows="5">고령이나 노인성 질병 등의 사유로 일상생활을 혼자서 수행하기 어려운 노인 등에게 신체활동 또는 가사활동 지원 등의 장기요양급여를 제공하여 노후의 건강증진 및 생활안정을 도모하고 그 가족의 부담을 덜어줌으로써 국민의 삶의 질을 향상하도록 함을 목적으로 시행
+
+- 시설과 인력을 갖추어 급여를 제공한다.
+- 노인장기요양보험법과 노인복지법에 따른 서비스 제공
+- 장기요양급여는 개별장기이용계획서에 따라 필요한 범위 안에서 제공</textarea>
+                </div>
+            </div>
+
+            <!-- 3. 사업내용 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-list-alt"></i> 3. 사업내용</h3>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">급여제공</h4>
+                    <textarea id="bpContentDesc" class="form-control" rows="6">장기요양인정서의 장기요양급여 종류 및 내용에 따른 개별장기요양이용계획서에 따라 필요한 범위 안에서 적정하게 제공.
+① 수급자를 하루 중 일정 시간 동안 장기요양기관에 보호하면서 수급자의 기능상태 및 욕구 등을 반영하여 신체활동 지원 및 심신 기능의 유지·향상을 위한 교육·훈련 등을 제공
+② 08시부터 22시까지를 표준급여제공시간으로 하되 기관의 운영규정에 따라 탄력적으로 정할 수 있다.
+③ 수급자의 기호 및 건강상태 등을 고려하여 식사를 제공한다.
+⑤ 1~4등급 치매수급자에게는 인지기능 악화방지 및 잔존능력 유지를 위한 인지활동형 프로그램을 주 3회 또는 월 12회 이상 제공한다.
+⑥ 5등급 수급자 및 인지지원등급 수급자가 주·야간보호 급여를 이용할 때 마다 인지활동형 프로그램을 제공한다.</textarea>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">사업항목별 내용</h4>
+                    <textarea id="bpBizItems" class="form-control" rows="14">■ 기관 내 행사운영 사업
+- 기관 운영 전반에 관한 사항
+- 지역사회 자원 활용 및 연계
+- 종사자 처우 및 복지
+
+■ 환경 및 안전
+- 쾌적하고 안전한 생활환경 조성
+- 위생적인 급식 제공
+- 응급상황 대응 체계 구축
+
+■ 수급자 권리보장
+- 수급자의 권리 존중 및 보호
+- 수급자 및 보호자 상담
+- 가족과의 소통 강화
+- 개인정보 보호
+
+■ 급여제공 과정
+- 급여계획 수립 및 공유
+- 욕구 및 위험도 평가
+- 의료기관 연계
+- 정기적 프로그램 제공
+
+■ 급여제공 결과
+- 급여제공 결과 평가
+- 수급자 상태 관리
+- 학대 예방
+
+■ 종사자 역량강화
+- 종사자 교육 및 훈련
+- 직무 역량 강화</textarea>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">비급여 수가</h4>
+                    <div class="form-row">
+                        <div class="form-group" style="max-width:160px"><label>식사재료비 (원/1식)</label><input type="text" id="bpMealFee" class="form-control" value="2,500"></div>
+                        <div class="form-group" style="max-width:160px"><label>간식비 (원/1식)</label><input type="text" id="bpSnackFee" class="form-control" value="1,500"></div>
+                    </div>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">일일 업무일정</h4>
+                    <div class="bp-table-wrap" style="overflow-x:auto">
+                        <table class="bp-schedule-table">
+                            <thead>
+                                <tr>
+                                    <th style="min-width:7rem">시간</th>
+                                    <th style="min-width:12rem">내용</th>
+                                    <th style="min-width:7rem">비고</th>
+                                    <th style="width:2.2rem"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="bpDailyScheduleTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpDailyScheduleRow()" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">연간 업무일정</h4>
+                    <p style="font-size:.82rem;color:var(--gray-500);margin-bottom:.6rem">해당 월을 클릭하여 체크/해제하세요</p>
+                    <div class="bp-table-wrap" style="overflow-x:auto">
+                        <table class="bp-schedule-table">
+                            <thead>
+                                <tr>
+                                    <th style="min-width:10rem">업무</th>
+                                    <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th>
+                                    <th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th>
+                                    <th style="min-width:4.5rem">비고</th>
+                                    <th style="width:2.2rem"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="bpScheduleTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpScheduleRow()" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+            </div>
+
+            <!-- 4. 사업계획 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-project-diagram"></i> 4. 사업계획</h3>
+
+                <!-- 4-1. 기관운영 -->
+                <h4 class="bp-sub-title" style="font-size:1rem;color:#1e4d8c;margin:1rem 0 .3rem;padding-left:0;border-left:none">4-1. 기관운영</h4>
+                <p style="font-size:.78rem;color:var(--gray-500);margin:0 0 .8rem">시설 및 설비 관리, 기관 내 행사운영 등</p>
+
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">◯ 기관 내 행사운영 사업</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:14%">사업종류</th><th style="width:20%">세부사업명</th><th>세부사업내용</th><th style="width:10%">주기</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpOrgPlanTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpPlanRow('bpOrgPlanTbody')" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">◯ 시설 및 설비관리사업</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:14%">사업종류</th><th style="width:20%">세부사업명</th><th>세부사업내용</th><th style="width:10%">주기</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpEnvPlanTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpPlanRow('bpEnvPlanTbody')" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+
+                <!-- 4-2. 서비스제공 -->
+                <h4 class="bp-sub-title" style="font-size:1rem;color:#1e4d8c;margin:1.2rem 0 .3rem;padding-left:0;border-left:none">4-2. 서비스제공</h4>
+                <p style="font-size:.78rem;color:var(--gray-500);margin:0 0 .8rem">수급자(보호자)에게 제공하는 서비스 내용, 프로그램 등</p>
+
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">◯ 의료재활사업</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:14%">사업종류</th><th style="width:20%">세부사업명</th><th>세부사업내용</th><th style="width:10%">주기</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpMedPlanTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpPlanRow('bpMedPlanTbody')" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">◯ 급식위생사업</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:14%">사업종류</th><th style="width:20%">세부사업명</th><th>세부사업내용</th><th style="width:10%">주기</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpFoodPlanTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpPlanRow('bpFoodPlanTbody')" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">◯ 프로그램 사업</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:14%">프로그램종류</th><th style="width:20%">세부프로그램명</th><th>세부프로그램내용</th><th style="width:10%">주기</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpProgPlanTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpPlanRow('bpProgPlanTbody')" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+
+                <!-- 4-3. 직원관리 -->
+                <h4 class="bp-sub-title" style="font-size:1rem;color:#1e4d8c;margin:1.2rem 0 .3rem;padding-left:0;border-left:none">4-3. 직원관리</h4>
+                <p style="font-size:.78rem;color:var(--gray-500);margin:0 0 .8rem">보수&amp;복지제도, 직원교육 사업 등</p>
+
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">◯ 직원교육 사업</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:14%">교육종류</th><th style="width:20%">세부교육명</th><th>세부교육내용</th><th style="width:10%">주기</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpEduPlanTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpPlanRow('bpEduPlanTbody')" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">보수&amp;복지제도 사업</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead>
+                                <tr><th style="width:22%">세부사업명</th><th>세부사업내용</th><th style="width:12%">주기</th><th style="width:12%">대상</th><th style="width:2.5rem"></th></tr>
+                            </thead>
+                            <tbody id="bpWelfareTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpWelfareRow()" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+            </div>
+
+            <!-- 5. 사업예산 -->
+            <div class="form-group-card">
+                <h3><i class="fas fa-won-sign"></i> 5. 사업예산</h3>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">시설및설비관리 예산</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:16%">사업명</th><th style="width:16%">일정</th><th>사업내용</th><th style="width:14%">예산(원)</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpEnvBudgetTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpBudgetRow('bpEnvBudgetTbody')" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">프로그램 예산</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:16%">구분</th><th>산출내역</th><th style="width:14%">예산(원)</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpProgBudgetTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpProgBudgetRow()" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">직원교육 예산</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:16%">사업명</th><th style="width:16%">일정</th><th>사업내용</th><th style="width:14%">예산(원)</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpEduBudgetTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpBudgetRow('bpEduBudgetTbody')" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+                <div class="bp-subsection">
+                    <h4 class="bp-sub-title">보수&amp;복지제도 예산</h4>
+                    <div class="bp-table-wrap">
+                        <table class="bp-input-table">
+                            <thead><tr><th style="width:16%">구분</th><th style="width:16%">시기</th><th>내역</th><th style="width:14%">예산(원)</th><th style="width:2.5rem"></th></tr></thead>
+                            <tbody id="bpWelBudgetTbody"></tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="addBpBudgetRow('bpWelBudgetTbody')" style="margin-top:.5rem"><i class="fas fa-plus"></i> 항목 추가</button>
+                </div>
+                <div class="bp-subsection" style="margin-top:1rem">
+                    <h4 class="bp-sub-title">총 사업예산 메모</h4>
+                    <textarea id="bpBudgetNote" class="form-control" rows="2">첨부 연도 예산서 참조</textarea>
+                </div>
+                <div class="form-group" style="margin-top:.8rem">
+                    <label>작성자 서명 (시설장)</label>
+                    <input type="text" id="bpSignName" class="form-control" style="max-width:200px" value="유명우">
+                </div>
+            </div>
+
+            <!-- 액션 버튼 -->
+            <div class="preview-actions">
+                <button class="btn btn-secondary" onclick="backToRptStep1BizPlan()">
+                    <i class="fas fa-arrow-left"></i> 취소
+                </button>
+                <button class="btn btn-outline" onclick="openBizPlanHistory()">
+                    <i class="fas fa-history"></i> 저장 이력
+                </button>
+                <button class="btn btn-success" onclick="saveBizPlanDraft()" id="btnSaveBizPlan">
+                    <i class="fas fa-save"></i> 저장하기
+                </button>
+                <button class="btn btn-primary" onclick="previewBizPlan()">
+                    <i class="fas fa-eye"></i> 미리보기 · 출력
+                </button>
+            </div>
+        </section>
+
+        <!-- ══ 사업계획서 저장 이력 모달 ══ -->
+        <div id="bizplanHistoryModal" class="gh-modal-backdrop" style="display:none" onclick="closeBizPlanHistory(event)">
+            <div class="gh-modal">
+                <div class="gh-modal-header">
+                    <h3><i class="fas fa-history"></i> 사업계획서 저장 이력</h3>
+                    <button class="gh-close-btn" onclick="closeBizPlanHistoryDirect()"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="gh-modal-body">
+                    <div id="bphDocList" class="gh-doc-list">
+                        <div class="gh-empty">저장된 사업계획서가 없습니다.</div>
+                    </div>
+                    <!-- 버전 목록 패널 -->
+                    <div id="bphVersionPanel" class="gh-version-panel" style="display:none">
+                        <div class="gh-version-header">
+                            <button class="btn btn-sm btn-outline" onclick="bphBackToDocList()">
+                                <i class="fas fa-arrow-left"></i> 목록으로
+                            </button>
+                            <span id="bphVersionDocTitle" class="gh-ver-doc-title"></span>
+                        </div>
+                        <ul id="bphVersionList" class="gh-ver-list"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ══ 사업계획서 미리보기 ══ -->
+        <section class="step-section" id="bizplanPreviewSection" style="display:none">
+            <div class="step-header">
+                <div class="step-badge"><i class="fas fa-print"></i></div>
+                <h2>사업계획서 미리보기</h2>
+            </div>
+            <div class="preview-actions">
+                <button class="btn btn-secondary" onclick="backToBizPlanForm()">
+                    <i class="fas fa-edit"></i> 수정하기
+                </button>
+                <button class="btn btn-outline" id="bpLayoutToggle" style="display:none" onclick="toggleBpLayout()">
+                    <i class="fas fa-expand"></i> 페이지 레이아웃
+                </button>
+                <button class="btn btn-success" onclick="printBizPlan()">
+                    <i class="fas fa-print"></i> 인쇄
+                </button>
+             ── 기본 정보 입력 ── -->
+        <section class="step-section" id="rptStep2" style="display:none">
+            <div class="step-header">
+                <div class="step-badge">2</div>
+                <h2 id="rptStep2Title">기본 정보 입력</h2>
+            </div>
+
+            <div class="form-grid">
+                <div class="form-group-card">
+                    <h3><i class="fas fa-info-circle"></i> 보고서 기본 정보</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>법인명</label>
+                            <input type="text" id="rptCorpName" class="form-control" value="사회복지법인 영광복지재단">
+                        </div>
+                        <div class="form-group">
+                            <label>시설명</label>
+                            <input type="text" id="rptFacName" class="form-control" value="목련통합재가센터">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>회계연도</label>
+                            <input type="text" id="rptYear" class="form-control" value="{{ year }}">
+                        </div>
+                        <div class="form-group">
+                            <label>보고서 제목</label>
+                            <input type="text" id="rptTitle" class="form-control" placeholder="예: 2025년도 세입·세출 결산서">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>결산기간 시작</label>
+                            <input type="text" id="rptPeriodStart" class="form-control" placeholder="예: 2025. 1. 1.">
+                        </div>
+                        <div class="form-group">
+                            <label>결산기간 종료</label>
+                            <input type="text" id="rptPeriodEnd" class="form-control" placeholder="예: 2025. 12. 31.">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>이사회 차수</label>
+                            <input type="text" id="rptBoardNo" class="form-control" placeholder="예: 제27차">
+                        </div>
+                        <div class="form-group">
+                            <label>안건 번호</label>
+                            <input type="text" id="rptAgendaNo" class="form-control" placeholder="예: 제6호">
+                        </div>
+                        <div class="form-group" id="rptSuppNoWrap" style="display:none">
+                            <label>추경 회수</label>
+                            <input type="text" id="rptSuppNo" class="form-control" placeholder="예: 제3회">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group-card">
+                    <h3><i class="fas fa-list-alt"></i> 사업 구분 및 회계 항목</h3>
+                    <div class="form-group">
+                        <label>사업 구분</label>
+                        <select id="rptServiceType" class="form-control" onchange="onServiceTypeChange()">
+                            <option value="통합">통합재가센터 (전체)</option>
+                            <option value="주간보호">주간보호 사업</option>
+                            <option value="방문요양">방문요양 사업</option>
+                            <option value="방문목욕">방문목욕 사업</option>
+                            <option value="법인">법인 회계</option>
+                            <option value="직접입력">직접 입력</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="rptServiceCustomWrap" style="display:none">
+                        <label>사업명 직접 입력</label>
+                        <input type="text" id="rptServiceCustom" class="form-control" placeholder="사업명을 입력하세요">
+                    </div>
+                    <div class="form-group">
+                        <label>보고서 형식</label>
+                        <select id="rptFormat" class="form-control">
+                            <option value="full">전체 (세입 + 세출)</option>
+                            <option value="revenue">세입만</option>
+                            <option value="expenditure">세출만</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>작성일자</label>
+                        <input type="text" id="rptDate" class="form-control" value="{{ today }}">
+                    </div>
+                    <div class="form-group">
+                        <label>작성자</label>
+                        <input type="text" id="rptAuthor" class="form-control" value="강유근">
+                    </div>
+                    <div class="form-group">
+                        <label>첫 페이지 번호</label>
+                        <input type="number" id="rptStartPage" class="form-control" value="1" min="1" placeholder="예: 1">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 특별회계 결산 (결산보고서 전용) -->
+            <div id="settlementMetaWrap" style="display:none; margin-top:1rem;">
+                <div class="form-group-card">
+                    <h3><i class="fas fa-landmark"></i> 특별회계 결산 (선택)</h3>
+                    <p style="font-size:.82rem;color:#64748b;margin-bottom:.8rem">
+                        의안설명서(55페이지)의 특별회계 의결주문 라인에 표시됩니다. 입력하지 않으면 해당 항목이 생략됩니다.
+                    </p>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>특별회계 세입</label>
+                            <input type="text" id="spRevenue" class="form-control text-right" placeholder="0"
+                                   oninput="formatAmtInput(this)" onfocus="clearZero(this)">
+                        </div>
+                        <div class="form-group">
+                            <label>특별회계 세출</label>
+                            <input type="text" id="spExpenditure" class="form-control text-right" placeholder="0"
+                                   oninput="formatAmtInput(this)" onfocus="clearZero(this)">
+                        </div>
+                        <div class="form-group">
+                            <label>특별회계 이월금</label>
+                            <input type="text" id="spCarryover" class="form-control text-right" placeholder="0"
+                                   oninput="formatAmtInput(this)" onfocus="clearZero(this)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-bar">
+                <button class="btn btn-secondary" onclick="backToRptStep1()">
+                    <i class="fas fa-arrow-left"></i> 이전
+                </button>
+                <button class="btn btn-primary btn-lg" onclick="goToRptStep3()">
+                    <i class="fas fa-table"></i> 금액 입력하기
+                </button>
+            </div>
+        </section>
+
+        <!-- ── 금액 입력 (세입·세출 표) ── -->
+        <section class="step-section" id="rptStep3" style="display:none">
+            <div class="step-header">
+                <div class="step-badge">3</div>
+                <h2>세입·세출 금액을 입력하세요</h2>
+                <div style="margin-left:auto;display:flex;gap:.5rem">
+                    <button class="btn btn-sm btn-outline" onclick="loadSavedDraft()">
+                        <i class="fas fa-folder-open"></i> 불러오기
+                    </button>
+                    <button class="btn btn-sm btn-outline" onclick="saveDraft()">
+                        <i class="fas fa-save"></i> 임시저장
+                    </button>
+                </div>
+            </div>
+
+            <!-- 세입 섹션 -->
+            <div class="rpt-section-wrap" id="revenueSection">
+                <div class="rpt-section-header">
+                    <span class="rpt-section-badge blue">세입</span>
+                    <h3>세입 결산 현황</h3>
+                    <button class="btn btn-sm btn-outline" onclick="addRevenueRow()">
+                        <i class="fas fa-plus"></i> 항목 추가
+                    </button>
+                </div>
+                <div class="rpt-table-wrap">
+                    <table class="rpt-input-table" id="revenueTable">
+                        <thead>
+                            <tr>
+                                <th class="col-type">구분</th>
+                                <th class="col-item">관</th>
+                                <th class="col-item">항</th>
+                                <th class="col-item">목</th>
+                                <th class="col-amt supp-col" id="revH_prev" style="display:none">전년도예산액</th>
+                                <th class="col-amt" id="revH_amt1">예산현액</th>
+                                <th class="col-amt" id="revH_amt2">결산액</th>
+                                <th class="col-diff" id="revH_diff">증감</th>
+                                <th class="col-note">비고</th>
+                                <th class="col-del"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="revenueTbody">
+                        </tbody>
+                        <tfoot>
+                            <tr class="rpt-total-row" id="revTotalRow">
+                                <td colspan="4" class="text-center fw-bold" id="revTotalSpan">합 계</td>
+                                <td class="text-right fw-bold supp-col" id="revTotalPrev" style="display:none">0</td>
+                                <td class="text-right fw-bold" id="revTotalBudget">0</td>
+                                <td class="text-right fw-bold" id="revTotalActual">0</td>
+                                <td class="text-right fw-bold" id="revTotalDiff">0</td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 세출 섹션 -->
+            <div class="rpt-section-wrap" id="expenditureSection" style="margin-top:2rem">
+                <div class="rpt-section-header">
+                    <span class="rpt-section-badge orange">세출</span>
+                    <h3>세출 결산 현황</h3>
+                    <button class="btn btn-sm btn-outline" onclick="addExpenditureRow()">
+                        <i class="fas fa-plus"></i> 항목 추가
+                    </button>
+                </div>
+                <div class="rpt-table-wrap">
+                    <table class="rpt-input-table" id="expenditureTable">
+                        <thead>
+                            <tr>
+                                <th class="col-type">구분</th>
+                                <th class="col-item">관</th>
+                                <th class="col-item">항</th>
+                                <th class="col-item">목</th>
+                                <th class="col-amt supp-col" id="expH_prev" style="display:none">전년도예산액</th>
+                                <th class="col-amt" id="expH_amt1">예산현액</th>
+                                <th class="col-amt" id="expH_amt2">결산액</th>
+                                <th class="col-diff" id="expH_diff">불용액</th>
+                                <th class="col-note">비고</th>
+                                <th class="col-del"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="expenditureTbody">
+                        </tbody>
+                        <tfoot>
+                            <tr class="rpt-total-row" id="expTotalRow">
+                                <td colspan="4" class="text-center fw-bold" id="expTotalSpan">합 계</td>
+                                <td class="text-right fw-bold supp-col" id="expTotalPrev" style="display:none">0</td>
+                                <td class="text-right fw-bold" id="expTotalBudget">0</td>
+                                <td class="text-right fw-bold" id="expTotalActual">0</td>
+                                <td class="text-right fw-bold" id="expTotalDiff">0</td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 잉여금 요약 -->
+            <div class="rpt-surplus-wrap" id="surplusWrap" style="margin-top:1.5rem">
+                <div class="form-group-card">
+                    <h3><i class="fas fa-piggy-bank"></i> 잉여금 현황</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>전년도 이월금</label>
+                            <input type="text" id="surplusCarryover" class="form-control text-right" value="0"
+                                   oninput="formatAmtInput(this)" onfocus="clearZero(this)" onblur="updateSurplus()">
+                        </div>
+                        <div class="form-group">
+                            <label>세입 결산액 (자동)</label>
+                            <input type="text" id="surplusRevenue" class="form-control text-right" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label>세출 결산액 (자동)</label>
+                            <input type="text" id="surplusExpenditure" class="form-control text-right" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label>잉여금 (자동계산)</label>
+                            <input type="text" id="surplusResult" class="form-control text-right fw-bold" readonly
+                                   style="color:var(--primary);background:#f0f7ff">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-bar">
+                <button class="btn btn-secondary" onclick="backToRptStep2()">
+                    <i class="fas fa-arrow-left"></i> 이전
+                </button>
+                <button class="btn btn-primary btn-lg" onclick="generateReport()">
+                    <i class="fas fa-eye"></i> 보고서 미리보기
+                </button>
+            </div>
+        </section>
+
+        <!-- ── 미리보기 & 출력 ── -->
+        <section class="step-section" id="rptStep4" style="display:none">
+            <div class="step-header">
+                <div class="step-badge">4</div>
+                <h2>보고서 미리보기</h2>
+            </div>
+            <div class="preview-actions">
+                <button class="btn btn-secondary" onclick="backToRptStep3()">
+                    <i class="fas fa-edit"></i> 수정하기
+                </button>
+                <button class="btn btn-success" onclick="printReport()">
+                    <i class="fas fa-print"></i> 인쇄
+                </button>
+            ss="modal-overlay" id="draftModal" onclick="closeDraftModal(event)">
+        <div class="modal-panel" style="max-width:500px">
+            <div class="modal-header">
+                <h2><i class="fas fa-folder-open"></i> 임시저장 불러오기</h2>
+                <button class="modal-close" onclick="closeDraftModal()">×</button>
+            </div>
+            <div class="modal-body" id="draftListBody">
+                <p class="tmgr-empty">저장된 항목이 없습니다.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 푸터 -->
+    <footer class="footer">
+        <p>&copy; 2026 AIDocuFlux &nbsp;·&nbsp; 목련통합재가센터 결산·예산 보고서 작성 시스템</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/report.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/table-editor.js') }}"></script>
+    <script type="module" src="{{ url_for('static', filename='js/orgchart-react.js') }}"></script>
+    <script>
+    // 보고서 유형 권한 필터링 (콜드 스크립트 로드 후 상태를 덮어쓰기 위해 타이머 0으로 다음 취크 다음 실행)
+    setTimeout(() => {
+        if (typeof USER_PERMISSIONS === 'undefined' || USER_PERMISSIONS === null) return;
+        const rptTypes = (USER_PERMISSIONS || {}).report_types;
+        if (!rptTypes) return; // 제한 없음
+        const cards = document.querySelectorAll('#rptMainTypeGrid .rpt-type-card');
+        cards.forEach(card => {
+            const onclick = card.getAttribute('onclick') || '';
+            const match   = onclick.match(/selectMeetingType\('(.+?)'\)/);
+            if (match && !rptTypes.includes(match[1])) {
+                card.style.display = 'none';
+            }
+        });
+    }, 0);
+    </script>
+
+    <!-- ══ 기안서 저장 이력 모달 ══ -->
+    <div id="gianserHistoryModal" class="gh-modal-backdrop" style="display:none" onclick="closeGianserHistory(event)">
+        <div class="gh-modal">
+            <div class="gh-modal-header">
+                <h3><i class="fas fa-history"></i> 기안서 저장 이력</h3>
+                <button class="gh-close-btn" onclick="closeGianserHistoryDirect()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="gh-modal-body">
+                <div id="ghDocList" class="gh-doc-list">
+                    <div class="gh-empty">저장된 기안서가 없습니다.</div>
+                </div>
+                <!-- 버전 목록 패널 -->
+                <div id="ghVersionPanel" class="gh-version-panel" style="display:none">
+                    <div class="gh-version-header">
+                        <button class="btn btn-sm btn-outline" onclick="ghBackToDocList()">
+                            <i class="fas fa-arrow-left"></i> 목록으로
+                        </button>
+                        <span id="ghVersionDocTitle" class="gh-ver-doc-title"></span>
+                    </div>
+                    <ul id="ghVersionList" class="gh-ver-list"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 저장 중 알림 toast -->
+    <div id="ghSaveToast" class="gh-save-toast" style="display:none"></div>
+    <!-- 사업계획서 저장 toast -->
+    <div id="bpSaveToast" class="gh-save-toast" style="display:none"></div>
+    <!-- 공통 토스트 메시지 (인쇄/PDF 알림) -->
+    <div id="toastMsg" class="toast-msg" style="display:none"></div>
+</body>
+</html>

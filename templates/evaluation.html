@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIDocuFlux - 공단평가</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/evaluation.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script>
+    const USER_ROLE = '{{ user_role }}';
+    const USER_PERMISSIONS = {{ user_permissions | safe }};
+    </script>
+</head>
+<body>
+
+    <!-- 헤더 -->
+    <header class="header">
+        <div class="header-inner">
+            <div class="logo">
+                <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="AIDocuFlux 로고" class="logo-img">
+                <span>AIDocuFlux</span>
+            </div>
+            <p class="subtitle">목련통합재가센터 · 2026년 공단평가 체크리스트</p>
+            <div style="display:flex;gap:.5rem;align-items:center">
+                <a href="/" class="btn-doc-list">
+                    <i class="fas fa-file-alt"></i> 내부결재 작성
+                </a>
+                <a href="/report" class="btn-doc-list" style="background:#b45309;color:#fff;text-decoration:none">
+                    <i class="fas fa-file-alt"></i> 보고서 작성
+                </a>
+                <div style="width:1px;height:1.4rem;background:rgba(255,255,255,.25);margin:0 .25rem"></div>
+                <span style="font-size:.8rem;color:#e9d5ff;white-space:nowrap">
+                    <i class="fas fa-user-circle" style="margin-right:.25rem"></i>{{ user_name }}
+                </span>
+                <a href="/logout" class="btn-doc-list" style="background:#7c3aed;color:#fff;text-decoration:none">
+                    <i class="fas fa-sign-out-alt"></i> 로그아웃
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- 실시간 접속자 패널 -->
+    <div class="active-users-panel" id="activeUsersPanel">
+        <div class="active-users-title"><i class="fas fa-users"></i> 접속자</div>
+        <div class="active-users-list" id="activeUsersList">
+            <span class="active-users-loading">로딩...</span>
+        </div>
+    </div>
+
+    <main class="main-container">
+
+        <!-- =====================================================
+             공단평가 메인
+             ===================================================== -->
+
+        <!-- 진행 표시 Step -->
+        <div class="eval-progress-bar">
+            <div class="eval-progress-steps">
+                <div class="eval-ps active" data-step="1">
+                    <div class="eval-ps-circle">1</div>
+                    <span>사업 선택</span>
+                </div>
+                <div class="eval-pl"></div>
+                <div class="eval-ps" data-step="2">
+                    <div class="eval-ps-circle">2</div>
+                    <span>평가 항목</span>
+                </div>
+                <div class="eval-pl"></div>
+                <div class="eval-ps" data-step="3">
+                    <div class="eval-ps-circle">3</div>
+                    <span>결과 확인</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 1: 사업 선택 -->
+        <section class="step-section" id="evalStep1">
+            <div class="step-header">
+                <div class="step-badge" style="background:#059669"><i class="fas fa-clipboard-check"></i></div>
+                <h2>2026년 공단평가 - 사업 선택</h2>
+            </div>
+            <p class="eval-intro-text">
+                <i class="fas fa-info-circle" style="color:var(--primary)"></i>
+                평가하고자 하는 사업을 선택하세요. 각 사업별로 2026년 기준 평가 체크리스트가 제공됩니다.
+            </p>
+            <div class="eval-service-grid">
+                <div class="eval-svc-card" data-svc="주간보호" onclick="selectEvalService('주간보호')">
+                    <div class="eval-svc-icon" style="background:#2563eb">
+                        <i class="fas fa-house-user"></i>
+                    </div>
+                    <div class="eval-svc-name">주간보호</div>
+                    <div class="eval-svc-desc">목련주간보호 평가 체크리스트</div>
+                    <div class="eval-svc-badge">7개 항목</div>
+                </div>
+                <div class="eval-svc-card" data-svc="방문요양" onclick="selectEvalService('방문요양')">
+                    <div class="eval-svc-icon" style="background:#059669">
+                        <i class="fas fa-hands-helping"></i>
+                    </div>
+                    <div class="eval-svc-name">방문요양</div>
+                    <div class="eval-svc-desc">목련방문요양 평가 체크리스트</div>
+                    <div class="eval-svc-badge">6개 항목</div>
+                </div>
+                <div class="eval-svc-card" data-svc="방문목욕" onclick="selectEvalService('방문목욕')">
+                    <div class="eval-svc-icon" style="background:#0891b2">
+                        <i class="fas fa-bath"></i>
+                    </div>
+                    <div class="eval-svc-name">방문목욕</div>
+                    <div class="eval-svc-desc">목련방문목욕 평가 체크리스트</div>
+                    <div class="eval-svc-badge">6개 항목</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Step 2: 평가 항목 체크리스트 -->
+        <section class="step-section" id="evalStep2" style="display:none;">
+            <div class="step-header">
+                <div class="step-badge" style="background:#059669"><i class="fas fa-list-check"></i></div>
+                <h2 id="evalChecklistTitle">2026년 공단평가 체크리스트</h2>
+                <div style="margin-left:auto;display:flex;gap:.5rem;align-items:center">
+                    <button class="btn btn-sm btn-outline" onclick="resetCurrentChecklist()" title="전체 초기화">
+                        <i class="fas fa-undo"></i> 초기화
+                    </button>
+                    <button class="btn btn-sm btn-secondary" onclick="backToStep1()">
+                        <i class="fas fa-arrow-left"></i> 사업 변경
+                    </button>
+                </div>
+            </div>
+
+            <!-- 평가 기본 정보 -->
+            <div class="eval-info-bar">
+                <div class="eval-info-item">
+                    <label>평가자</label>
+                    <input type="text" id="evalEvaluator" class="form-control" value="{{ user_name }}" placeholder="평가자 이름">
+                </div>
+                <div class="eval-info-item">
+                    <label>평가일</label>
+                    <input type="text" id="evalDate" class="form-control" placeholder="2026. . .">
+                </div>
+                <div class="eval-info-item">
+                    <label>진행률</label>
+                    <div class="eval-progress-container">
+                        <div class="eval-progress-bar-fill" id="evalProgressFill" style="width:0%"></div>
+                        <span class="eval-progress-text" id="evalProgressText">0%</span>
+                    </div>
+                </div>
+                <div class="eval-info-item eval-info-item-score">
+                    <label>총점 / 등급</label>
+                    <div class="eval-score-grade-display">
+                        <span class="eval-info-score-text" id="evalInfoScoreText">- / -점</span>
+                        <span class="eval-info-grade-badge" id="evalInfoGradeBadge">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 체크리스트 카테고리 -->
+            <div class="eval-category-list" id="evalCategoryList">
+                <!-- JS로 동적 렌더링 -->
+                <div class="eval-loading">체크리스트 로딩 중...</div>
+            </div>
+
+            <div class="action-bar">
+                <button class="btn btn-secondary" onclick="backToStep1()">
+                    <i class="fas fa-arrow-left"></i> 사업 변경
+                </button>
+                <button class="btn btn-outline" onclick="openVersionModal('save')">
+                    <i class="fas fa-save"></i> 저장
+                </button>
+                <button class="btn btn-outline" onclick="openVersionModal('load')">
+                    <i class="fas fa-folder-open"></i> 불러오기
+                </button>
+                <button class="btn btn-outline" onclick="printChecklist()">
+                    <i class="fas fa-print"></i> 인쇄
+                </button>
+                <button class="btn btn-outline" onclick="previewChecklist()" style="color:#7c3aed;border-color:#7c3aed">
+                    <i class="fas fa-eye"></i> 인쇄 미리보기
+                </button>
+                <button class="btn btn-primary btn-lg" onclick="goToStep3()">
+                    <i class="fas fa-chart-bar"></i> 결과 확인
+                </button>
+            </div>
+        </section>
+
+        <!-- 평가 버전 관리 모달 -->
+        <div class="modal-overlay" id="evalVersionModal" onclick="closeVersionModal(event)">
+            <div class="modal-panel" style="max-width:520px">
+                <div class="modal-header">
+                    <h2 id="versionModalTitle"><i class="fas fa-save"></i> 평가 저장</h2>
+                    <button class="modal-close" onclick="closeVersionModal()">&#215;</button>
+                </div>
+                <div class="modal-body" id="versionModalBody">
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 3: 결과 확인 -->
+        <section class="step-section" id="evalStep3" style="display:none;">
+            <div class="step-header">
+                <div class="step-badge" style="background:#059669"><i class="fas fa-chart-pie"></i></div>
+                <h2>평가 결과 요약</h2>
+                <div style="margin-left:auto;display:flex;gap:.5rem">
+                    <button class="btn btn-sm btn-secondary" onclick="backToStep2()">
+                        <i class="fas fa-edit"></i> 수정
+                    </button>
+                    <button class="btn btn-sm btn-outline" onclick="exportResult()">
+                        <i class="fas fa-download"></i> 내보내기
+                    </button>
+                </div>
+            </div>
+
+            <!-- 결과 요약 카드 -->
+            <div class="eval-result-summary" id="evalResultSummary">
+                <div class="eval-result-card eval-result-yes">
+                    <div class="eval-result-num" id="resultYesCount">0</div>
+                    <div class="eval-result-label">충족 (Y)</div>
+                </div>
+                <div class="eval-result-card eval-result-no">
+                    <div class="eval-result-num" id="resultNoCount">0</div>
+                    <div class="eval-result-label">미충족 (N)</div>
+                </div>
+                <div class="eval-result-card eval-result-na">
+                    <div class="eval-result-num" id="resultNaCount">0</div>
+                    <div class="eval-result-label">해당없음 (N/A)</div>
+                </div>
+                <div class="eval-result-card eval-result-total">
+                    <div class="eval-result-num" id="resultTotalCount">0</div>
+                    <div class="eval-result-label">전체 문항</div>
+                </div>
+            </div>
+
+            <!-- 등급 표시 -->
+            <div class="eval-grade-wrap" id="evalGradeWrap">
+                <div class="eval-grade-badge" id="evalGradeBadge">-</div>
+                <div class="eval-grade-desc" id="evalGradeDesc">평가를 완료하면 등급이 표시됩니다</div>
+            </div>
+
+            <!-- 충족률 게이지 -->
+            <div class="eval-gauge-wrap">
+                <div class="eval-gauge-label">종합 충족률</div>
+                <div class="eval-gauge-bar">
+                    <div class="eval-gauge-fill" id="evalGaugeFill" style="width:0%"></div>
+                </div>
+                <div class="eval-gauge-percent" id="evalGaugePercent">0%</div>
+            </div>
+
+            <!-- 카테고리별 결과 -->
+            <div class="eval-category-result" id="evalCategoryResult">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+
+            <div class="action-bar">
+                <button class="btn btn-secondary" onclick="backToStep2()">
+                    <i class="fas fa-edit"></i> 체크리스트 수정
+                </button>
+                <button class="btn btn-primary" onclick="exportResult()">
+                    <i class="fas fa-download"></i> 결과 내보내기
+                </button>
+                <button class="btn btn-success" onclick="backToStep1()">
+                    <i class="fas fa-list"></i> 다른 사업 평가
+                </button>
+            </div>
+        </section>
+
+        <!-- 결과 텍스트 모달 -->
+        <div class="modal-overlay" id="evalExportModal" onclick="closeEvalExport(event)">
+            <div class="modal-panel" style="max-width:640px">
+                <div class="modal-header">
+                    <h2><i class="fas fa-file-export"></i> 평가 결과 내보내기</h2>
+                    <button class="modal-close" onclick="closeEvalExport()">&#215;</button>
+                </div>
+                <div class="modal-body">
+                    <textarea id="evalExportText" class="form-control" rows="16" style="font-family:'Consolas','Courier New',monospace;font-size:.8rem;line-height:1.5" readonly></textarea>
+                    <div class="action-bar" style="padding:0;margin-top:1rem">
+                        <button class="btn btn-secondary" onclick="closeEvalExport()">닫기</button>
+                        <button class="btn btn-primary" onclick="copyExportText()">
+                            <i class="fas fa-copy"></i> 복사
+                        </button>
+                        <a id="evalDownloadLink" class="btn btn-success" download>
+                            <i class="fas fa-download"></i> 파일 다운로드
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 항목 수정 모달 (관리자 전용) -->
+        <div class="modal-overlay" id="evalEditModal" onclick="closeEvalEditModal(event)">
+            <div class="modal-panel" style="max-width:520px">
+                <div class="modal-header">
+                    <h2 id="evalEditModalTitle"><i class="fas fa-edit"></i> 항목 수정</h2>
+                    <button class="modal-close" onclick="closeEvalEditModal()">&#215;</button>
+                </div>
+                <div class="modal-body" id="evalEditModalBody">
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2026 AIDocuFlux &nbsp;·&nbsp; 목련통합재가센터 내부결재 자동 생성 시스템</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/evaluation.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/active-users.js') }}"></script>
+    <!-- 공통 토스트 메시지 (인쇄/PDF 알림) -->
+    <div id="toastMsg" class="toast-msg" style="display:none"></div>
+</body>
+</html>

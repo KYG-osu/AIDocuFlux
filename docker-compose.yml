@@ -1,0 +1,114 @@
+# ═══════════════════════════════════════════════════════════════
+# AIDocuFlux + ONLYOFFICE Document Server 통합
+# Docker Compose 설정
+# ═══════════════════════════════════════════════════════════════
+#
+# 사용법:
+#   1. Docker Desktop 설치 (https://www.docker.com/products/docker-desktop/)
+#   2. docker compose up -d
+#   3. http://localhost:5000 으로 AIDocuFlux 접속
+#   4. ONLYOFFICE 편집기는 http://localhost:8080 에서 실행됨
+#
+# 참조:
+#   https://github.com/ONLYOFFICE/Docker-DocumentServer
+#   https://helpcenter.onlyoffice.com/installation/docs-community-install-ubuntu.aspx
+# ═══════════════════════════════════════════════════════════════
+
+version: '3.8'
+
+services:
+  # ── ONLYOFFICE Document Server ──────────────────────
+  onlyoffice-docs:
+    image: onlyoffice/documentserver:latest
+    container_name: aidocuflux-onlyoffice
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+      - "8443:443"
+    environment:
+      # JWT 보안 설정 (선택 사항)
+      - JWT_ENABLED=${ONLYOFFICE_JWT_ENABLED:-false}
+      - JWT_SECRET=${ONLYOFFICE_JWT_SECRET:-aidoflux_onlyoffice_secret_key_2026}
+      - JWT_HEADER=Authorization
+      - JWT_IN_BODY=true
+      # 메타데이터
+      - PRODUCT_NAME=AIDocuFlux
+      - COMPANY_NAME=목련통합재가센터
+      # 언어 설정
+      - LANG=ko_KR.UTF-8
+      - LANGUAGE=ko_KR:ko
+      # 폰트 (한글 폰트 포함)
+      - METRICS_ENABLED=true
+    volumes:
+      # 문서 데이터 영구 저장
+      - onlyoffice_data:/var/www/onlyoffice/Data
+      - onlyoffice_logs:/var/log/onlyoffice
+      - onlyoffice_fonts:/usr/share/fonts
+      # 캐시
+      - onlyoffice_cache:/var/lib/onlyoffice/documentserver/App_Data/cache/files
+    networks:
+      - aidocuflux-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/welcome/healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ── ONLYOFFICE Community Server (선택 사항) ─────────
+  # ONLYOFFICE 커뮤니티 서버 (문서 관리 포털)
+  # 필요하지 않으면 주석 처리
+  # onlyoffice-community:
+  #   image: onlyoffice/communityserver:latest
+  #   container_name: aidocuflux-community
+  #   restart: unless-stopped
+  #   ports:
+  #     - "8081:80"
+  #   environment:
+  #     - DOCUMENT_SERVER_PORT_80_TCP_ADDR=onlyoffice-docs
+  #     - ONLYOFFICE_HTTPS_HSTS_ENABLED=false
+  #   volumes:
+  #     - community_data:/var/www/onlyoffice/Data
+  #   networks:
+  #     - aidocuflux-network
+  #   depends_on:
+  #     - onlyoffice-docs
+
+  # ── AIDocuFlux (선택 사항 - Docker에서 실행할 경우) ──
+  # 현재는 로컬에서 직접 실행하므로 주석 처리
+  # aidocuflux:
+  #   build: .
+  #   container_name: aidocuflux-app
+  #   restart: unless-stopped
+  #   ports:
+  #     - "5000:5000"
+  #   environment:
+  #     - ONLYOFFICE_DOC_SERVER_URL=http://onlyoffice-docs
+  #     - ONLYOFFICE_JWT_ENABLED=false
+  #     - ONLYOFFICE_JWT_SECRET=aidoflux_onlyoffice_secret_key_2026
+  #   volumes:
+  #     - ./data:/app/data
+  #     - ./outputs:/app/outputs
+  #     - ./uploads:/app/uploads
+  #   networks:
+  #     - aidocuflux-network
+  #   depends_on:
+  #     onlyoffice-docs:
+  #       condition: service_healthy
+
+volumes:
+  onlyoffice_data:
+    name: aidocuflux_onlyoffice_data
+  onlyoffice_logs:
+    name: aidocuflux_onlyoffice_logs
+  onlyoffice_fonts:
+    name: aidocuflux_onlyoffice_fonts
+  onlyoffice_cache:
+    name: aidocuflux_onlyoffice_cache
+  # community_data:
+  #   name: aidocuflux_community_data
+
+networks:
+  aidocuflux-network:
+    name: aidocuflux-network
+    driver: bridge

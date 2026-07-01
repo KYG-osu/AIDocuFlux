@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ONLYOFFICE 편집기 - {{ filename }} | AIDocuFlux</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/onlyoffice.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <!-- 헤더 -->
+    <header class="oo-header">
+        <div class="oo-header-left">
+            <a href="/report" class="oo-back-btn" title="AIDocuFlux로 돌아가기">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+            <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="Logo" class="oo-logo">
+            <div class="oo-header-info">
+                <span class="oo-header-title">ONLYOFFICE 편집기</span>
+                <span class="oo-header-filename">{{ filename }}</span>
+            </div>
+        </div>
+        <div class="oo-header-right">
+            <span class="oo-mode-badge {% if mode == 'view' %}oo-mode-view{% elif mode == 'review' %}oo-mode-review{% else %}oo-mode-edit{% endif %}">
+                {% if mode == 'view' %}읽기 전용{% elif mode == 'review' %}검토 모드{% else %}편집 모드{% endif %}
+            </span>
+            <span class="oo-user-info">
+                <i class="fas fa-user-circle"></i> {{ user_name }}
+            </span>
+        </div>
+    </header>
+
+    <!-- ONLYOFFICE 편집기 영역 -->
+    <div id="onlyoffice-editor-container">
+        <div id="placeholder" class="oo-placeholder">
+            {% if editor_config %}
+            <div id="editor-loading">
+                <div class="oo-loading-spinner"></div>
+                <p>ONLYOFFICE 편집기를 불러오는 중...</p>
+                <p class="oo-loading-hint">Document Server URL: {{ doc_server_url }}</p>
+            </div>
+            {% else %}
+            <div class="oo-error">
+                <i class="fas fa-exclamation-triangle"></i>
+                <h2>편집기 설정을 불러올 수 없습니다</h2>
+                <p>문서 정보가 올바르지 않습니다. 다시 시도해주세요.</p>
+                <a href="/report" class="btn btn-primary">AIDocuFlux로 돌아가기</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ONLYOFFICE API 스크립트 -->
+    {% if editor_config %}
+    <script type="text/javascript" src="{{ doc_server_url }}"></script>
+    <script type="text/javascript">
+        // ONLYOFFICE 편집기 초기화
+        var config = {{ editor_config | tojson | safe }};
+        var docEditor;
+
+        function initializeEditor() {
+            try {
+                // placeholder 요소에 편집기 마운트
+                docEditor = new DocsAPI.DocEditor("placeholder", config);
+                
+                console.log('[ONLYOFFICE] 편집기 초기화 완료');
+                console.log('[ONLYOFFICE] 문서 키:', config.document.key);
+                console.log('[ONLYOFFICE] 문서 유형:', config.documentType);
+                console.log('[ONLYOFFICE] 편집 모드:', config.editorConfig.mode);
+            } catch (err) {
+                console.error('[ONLYOFFICE] 초기화 오류:', err);
+                document.getElementById('placeholder').innerHTML = `
+                    <div class="oo-error">
+                        <i class="fas fa-server"></i>
+                        <h2>ONLYOFFICE Document Server 연결 실패</h2>
+                        <p>Document Server가 실행 중인지 확인해주세요.</p>
+                        <p class="oo-error-detail">오류: ${err.message}</p>
+                        <div class="oo-error-actions">
+                            <button onclick="location.reload()" class="btn btn-primary">
+                                <i class="fas fa-redo"></i> 다시 시도
+                            </button>
+                            <a href="/report" class="btn btn-outline">
+                                <i class="fas fa-arrow-left"></i> 돌아가기
+                            </a>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Document Server API가 로드된 후 초기화
+        if (window.DocsAPI) {
+            initializeEditor();
+        } else {
+            // API 로드 대기
+            var checkInterval = setInterval(function() {
+                if (window.DocsAPI) {
+                    clearInterval(checkInterval);
+                    initializeEditor();
+                }
+            }, 500);
+            
+            // 15초 타임아웃
+            setTimeout(function() {
+                clearInterval(checkInterval);
+                if (!window.DocsAPI) {
+                    document.getElementById('placeholder').innerHTML = `
+                        <div class="oo-error">
+                            <i class="fas fa-clock"></i>
+                            <h2>API 로드 타임아웃</h2>
+                            <p>ONLYOFFICE Document Server({{
+                                doc_server_url
+                            }})에 연결할 수 없습니다.</p>
+                            <div class="oo-error-actions">
+                                <button onclick="location.reload()" class="btn btn-primary">
+                                    <i class="fas fa-redo"></i> 다시 시도
+                                </button>
+                                <a href="/report" class="btn btn-outline">
+                                    <i class="fas fa-arrow-left"></i> 돌아가기
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                }
+            }, 15000);
+        }
+    </script>
+    {% endif %}
+</body>
+</html>

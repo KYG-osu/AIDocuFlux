@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIDocuFlux - 내부결재 자동 생성</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/active-users.js') }}"></script>
+    <script>
+    const USER_ROLE = '{{ user_role }}';
+    const USER_PERMISSIONS = {{ user_permissions | safe }};
+    </script>
+</head>
+<body>
+
+    <!-- 헤더 -->
+    <header class="header">
+        <div class="header-inner">
+            <div class="logo">
+                <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="AIDocuFlux 로고" class="logo-img">
+                <span>AIDocuFlux</span>
+            </div>
+            <p class="subtitle">목련통합재가센터 · 내부결재 자동 생성 시스템</p>
+            <div style="display:flex;gap:.5rem;align-items:center">
+                <button class="btn-doc-list" onclick="openSettings()">
+                    <i class="fas fa-sliders-h"></i> 설정
+                </button>
+                <button class="btn-doc-list" onclick="openFavorites()">
+                    <i class="fas fa-star"></i> 즐겨찾기
+                </button>
+                <button class="btn-doc-list" onclick="openDocList()">
+                    <i class="fas fa-list-alt"></i> 공문 목록
+                </button>
+                <a href="/evaluation" class="btn-doc-list" style="background:#059669;color:#fff;text-decoration:none">
+                    <i class="fas fa-clipboard-check"></i> 공단평가
+                </a>
+                <a href="/report" class="btn-doc-list" style="background:#b45309;color:#fff;text-decoration:none">
+                    <i class="fas fa-file-alt"></i> 보고서 작성
+                </a>
+                <div style="width:1px;height:1.4rem;background:rgba(255,255,255,.25);margin:0 .25rem"></div>
+                <span style="font-size:.8rem;color:#e9d5ff;white-space:nowrap">
+                    <i class="fas fa-user-circle" style="margin-right:.25rem"></i>{{ user_name }}
+                </span>
+                <button class="btn-doc-list" onclick="openChangePw()" title="비밀번호 변경" style="padding:.4rem .65rem">
+                    <i class="fas fa-key"></i>
+                </button>
+                <a href="/logout" class="btn-doc-list" style="background:#7c3aed;color:#fff;text-decoration:none">
+                    <i class="fas fa-sign-out-alt"></i> 로그아웃
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- 실시간 접속자 패널 -->
+    <div class="active-users-panel" id="activeUsersPanel">
+        <div class="active-users-title"><i class="fas fa-users"></i> 접속자</div>
+        <div class="active-users-list" id="activeUsersList">
+            <span class="active-users-loading">로딩...</span>
+        </div>
+    </div>
+
+    <!-- 진행 표시바 -->
+    <div class="progress-bar-wrap" id="progressBar">
+        <div class="progress-steps">
+            <div class="progress-step active" data-step="1">
+                <div class="ps-circle">1</div>
+                <span>공문 유형 선택</span>
+            </div>
+            <div class="progress-line"></div>
+            <div class="progress-step" data-step="2">
+                <div class="ps-circle">2</div>
+                <span>내용 입력·확인</span>
+            </div>
+            <div class="progress-line"></div>
+            <div class="progress-step" data-step="3">
+                <div class="ps-circle">3</div>
+                <span>미리보기·출력</span>
+            </div>
+        </div>
+    </div>
+
+    <main class="main-container">
+
+        <!-- =====================================================
+             STEP 1 : 공문 유형 선택
+             ===================================================== -->
+        <section class="step-section" id="step1">
+            <div class="step-header">
+                <div class="step-badge">1</div>
+                <h2>공문 유형을 선택하세요</h2>
+                <button class="btn btn-outline btn-sm" style="margin-left:auto" onclick="openTemplateManager()">
+                    <i class="fas fa-cog"></i> 유형 관리
+                </button>
+            </div>
+
+            <!-- 공문 유형 카드 그리드 -->
+            <div class="category-grid" id="categoryGrid">
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+            </div>
+
+            <!-- 세부 옵션 패널 -->
+            <div class="option-panel" id="optionPanel" style="display:none;">
+                <div class="option-panel-header">
+                    <span id="optionPanelTitle"></span>
+                    <button class="btn-icon" onclick="closeOptionPanel()" title="닫기">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="option-list" id="optionList"></div>
+            </div>
+
+            <!-- 구분선 -->
+            <div class="divider-or"><span>또는</span></div>
+
+            <!-- PDF 직접 업로드 -->
+            <div class="upload-alt-wrap">
+                <div class="upload-area" id="dropZone">
+                    <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                    <p class="upload-text">기존 PDF에서 내용 불러오기</p>
+                    <p class="upload-hint">공문서 PDF를 업로드하면 내용을 자동으로 인식합니다</p>
+                    <input type="file" id="pdfInput" accept=".pdf" hidden>
+                    <button class="btn btn-outline" onclick="document.getElementById('pdfInput').click()">
+                        <i class="fas fa-folder-open"></i> PDF 파일 선택
+                    </button>
+                </div>
+                <div class="file-info" id="fileInfo" style="display:none;">
+                    <i class="fas fa-file-pdf"></i>
+                    <span id="fileName"></span>
+                    <span id="pageCount" class="badge"></span>
+                    <button class="btn btn-sm btn-danger" onclick="resetUpload()">
+                        <i class="fas fa-times"></i> 제거
+                    </button>
+                </div>
+                <div class="loading" id="loading" style="display:none;">
+                    <div class="spinner"></div>
+                    <span>PDF 분석 중...</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             STEP 2 : 내용 입력·편집
+             ===================================================== -->
+        <section class="step-section" id="step2" style="display:none;">
+            <div class="step-header">
+                <div class="step-badge">2</div>
+                <h2>내부결재 정보 입력</h2>
+                <div class="selected-template-tag" id="selectedTemplateTag" style="display:none;">
+                    <i class="fas fa-tag"></i>
+                    <span id="selectedTemplateLabel"></span>
+                    <button class="btn-icon small" onclick="backToStep1()" title="다시 선택">
+                        <i class="fas fa-redo-alt"></i>
+                    </button>
+                </div>
+            </div>
+            <!-- 번호 재발행 경고 배너 -->
+            <div id="docnumWarningBanner" class="docnum-warning-banner" style="display:none;">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span id="docnumWarningText"></span>
+                <button class="btn btn-sm btn-warning" onclick="reissueDocnum()">
+                    <i class="fas fa-redo"></i> 새 번호로 교체
+                </button>
+            </div>
+
+            <div class="form-grid">
+                <!-- 기관 정보 -->
+                <div class="form-group-card">
+                    <h3>
+                        <i class="fas fa-building"></i> 기관 정보
+                        <button class="btn btn-sm btn-outline" style="margin-left:auto;font-size:.75rem" onclick="openSettings()">
+                            <i class="fas fa-sliders-h"></i> 설정에서 불러오기
+                        </button>
+                    </h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="orgName">기관명</label>
+                            <input type="text" id="orgName" value="목련통합재가센터" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="orgSub">기관 슬로건</label>
+                            <input type="text" id="orgSub" value="하나님의사랑을함께나누는" class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="phone">전화</label>
+                            <input type="text" id="phone" value="(055)736-3700" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="fax">전송(팩스)</label>
+                            <input type="text" id="fax" value="(055)736-3701" class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="address">주소</label>
+                        <input type="text" id="address" value="우53285 경상남도 거제시 거제면 거제남서로 3568" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="website">홈페이지</label>
+                        <input type="text" id="website" value="http://www.welfarefamily.co.kr" class="form-control">
+                    </div>
+                </div>
+
+                <!-- 문서 정보 -->
+                <div class="form-group-card">
+                    <h3><i class="fas fa-file-alt"></i> 문서 정보</h3>
+
+                    <!-- 사업 구분 선택 -->
+                    <div class="form-group">
+                        <label>사업 구분 <span class="required-star">*</span></label>
+                        <div class="service-selector" id="serviceSelector">
+                            <button type="button" class="svc-btn" data-svc="주간보호">
+                                <i class="fas fa-house-user"></i>
+                                <span class="svc-name">목련주간보호</span>
+                                <span class="svc-next-badge" id="svcBadge_주간보호">-</span>
+                            </button>
+                            <button type="button" class="svc-btn" data-svc="방문요양">
+                                <i class="fas fa-hands-helping"></i>
+                                <span class="svc-name">목련방문요양</span>
+                                <span class="svc-next-badge" id="svcBadge_방문요양">-</span>
+                            </button>
+                            <button type="button" class="svc-btn" data-svc="방문목욕">
+                                <i class="fas fa-bath"></i>
+                                <span class="svc-name">목련방문목욕</span>
+                                <span class="svc-next-badge" id="svcBadge_방문목욕">-</span>
+                            </button>
+                            <button type="button" class="svc-btn" data-svc="통합">
+                                <i class="fas fa-building"></i>
+                                <span class="svc-name">목련통합재가</span>
+                                <span class="svc-next-badge" id="svcBadge_통합">-</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 발행 번호 미리보기 -->
+                    <div class="docnum-display" id="docnumDisplay" style="display:none;">
+                        <div class="docnum-value-row">
+                            <div>
+                                <span class="docnum-label">발행 예정 번호</span>
+                                <span class="docnum-value" id="docnumPreview">-</span>
+                            </div>
+                            <button type="button" class="btn-docnum-rollback" id="btnRollback"
+                                    onclick="rollbackDocnum()" title="마지막 번호 취소" style="display:none;">
+                                <i class="fas fa-undo"></i> 마지막 번호 취소
+                            </button>
+                        </div>
+                        <p class="docnum-hint">
+                            <i class="fas fa-info-circle"></i>
+                            미리보기 생성 시 번호가 확정되고 다음 번호가 자동으로 증가합니다.
+                        </p>
+                    </div>
+
+                    <!-- 히든 필드 -->
+                    <input type="hidden" id="docNumber">
+                    <input type="hidden" id="selectedServiceKey">
+
+                    <div class="form-row" style="margin-top:.6rem">
+                        <div class="form-group">
+                            <label for="docDate">시행일자</label>
+                            <div class="date-input-wrap">
+                                <input type="text" id="docDate" class="form-control" placeholder="예: 2026. 3. 7." autocomplete="off">
+                                <button type="button" class="btn-date-picker" onclick="openDatePicker()" title="날짜 선택">
+                                    <i class="fas fa-calendar-alt"></i>
+                                </button>
+                                <input type="date" id="docDateNative" tabindex="-1" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="department">부서</label>
+                            <input type="text" id="department" placeholder="예: 주간보호팀" class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="cooperation">협조</label>
+                        <input type="text" id="cooperation" placeholder="협조 부서 (선택사항)" class="form-control">
+                    </div>
+
+                    <!-- 발행 이력 (접기/펼치기) -->
+                    <div class="docnum-history-wrap">
+                        <button type="button" class="btn-history-toggle" onclick="toggleHistory()">
+                            <i class="fas fa-history"></i> 발행 이력 보기
+                            <i class="fas fa-chevron-down" id="historyChevron"></i>
+                        </button>
+                        <div class="docnum-history" id="docnumHistory" style="display:none;">
+                            <div class="history-list" id="historyList">
+                                <p style="color:var(--gray-400);font-size:.85rem;text-align:center;padding:1rem">이력 없음</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 결재선 -->
+                <div class="form-group-card">
+                    <h3><i class="fas fa-user-check"></i> 결재선</h3>
+                    <div class="approval-line">
+                        <div class="approval-person">
+                            <label>담당</label>
+                            <input type="text" id="drafter" placeholder="이름" class="form-control">
+                        </div>
+                        <div class="approval-arrow" id="reviewerArrow"><i class="fas fa-arrow-right"></i></div>
+                        <div class="approval-person" id="reviewerPersonGroup">
+                            <label>사무국장</label>
+                            <input type="text" id="reviewer" value="강유근" class="form-control">
+                        </div>
+                        <div class="approval-arrow"><i class="fas fa-arrow-right"></i></div>
+                        <div class="approval-person">
+                            <label>원장</label>
+                            <input type="text" id="approver" value="이미수" class="form-control">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 제목 & 본문 -->
+                <div class="form-group-card full-width">
+                    <h3><i class="fas fa-pen"></i> 문서 내용</h3>
+                    <div class="form-group">
+                        <label for="receiver">수신
+                            <button class="btn-fav-inline" type="button" onclick="openFavorites()" title="즐겨찾기에서 불러오기">
+                                <i class="fas fa-star"></i>
+                            </button>
+                            <button class="btn-fav-inline" type="button" onclick="saveFavorite()" title="현재 내용 즐겨찾기 저장">
+                                <i class="fas fa-bookmark"></i> 저장
+                            </button>
+                        </label>
+                        <input type="text" id="receiver" placeholder="예) 목련 운영위원(강유근,김은란,이미수,윤선옥,임군식,정은화)" class="form-control" value="내부결재">
+                    </div>
+                    <div class="form-group">
+                        <label for="docTitle">제목</label>
+                        <input type="text" id="docTitle" placeholder="내부결재 제목을 입력하세요" class="form-control form-control-lg">
+                    </div>
+                    <div class="form-group">
+                        <div class="form-label-row">
+                            <label for="docBody">본문</label>
+                            <button type="button" class="btn-table-insert" onclick="showTableInsertPanel()">
+                                <i class="fas fa-table"></i> 표 삽입
+                            </button>
+                        </div>
+                        <div id="tableInsertPanel" class="table-insert-panel" style="display:none;">
+                            <div class="table-insert-row">
+                                <span class="table-insert-label">행 수</span>
+                                <input type="number" id="tableRowCount" value="3" min="1" max="30" class="table-insert-input">
+                                <span class="table-insert-label" style="margin-left:12px">단위</span>
+                                <select id="tableUnit" class="table-insert-input" style="width:auto; padding:2px 6px">
+                                    <option value="">없음</option>
+                                    <option value="원">단위: 원</option>
+                                    <option value="천원">단위: 천원</option>
+                                </select>
+                                <button type="button" class="btn btn-sm btn-primary" onclick="insertTable()"><i class="fas fa-check"></i> 삽입</button>
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="hideTableInsertPanel()">취소</button>
+                            </div>
+                            <div class="table-insert-hint">순번 · 직종 · 이름 · 금액 · 날짜 · 비고 형식으로 삽입됩니다.</div>
+                        </div>
+                        <textarea id="docBody" rows="12" placeholder="본문 내용을 입력하세요.&#10;&#10;항목 나열 시:&#10;1. 첫째 항목&#10;  가. 둘째 항목&#10;    1) 셋째 항목" class="form-control"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="attachments">붙임</label>
+                        <textarea id="attachments" rows="3" placeholder="붙임 사항 (선택사항)&#10;예: 1. ○○○계획서 1부.&#10;    2. ○○○양식 1부." class="form-control"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-bar">
+                <button class="btn btn-secondary" onclick="backToStep1()">
+                    <i class="fas fa-arrow-left"></i> 이전
+                </button>
+                <button class="btn btn-secondary" onclick="clearForm()">
+                    <i class="fas fa-eraser"></i> 내용 지우기
+                </button>
+                <button class="btn btn-primary btn-lg" onclick="generatePreview()">
+                    <i class="fas fa-eye"></i> 미리보기 생성
+                </button>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             STEP 3 : 미리보기 & 출력
+             ===================================================== -->
+        <section class="step-section" id="step3" style="display:none;">
+            <div class="step-header">
+                <div class="step-badge">3</div>
+                <h2>내부결재 미리보기</h2>
+            </div>
+            <div class="preview-actions">
+                <button class="btn btn-secondary" onclick="backToStep2()">
+                    <i class="fas fa-edit"></i> 수정하기
+                </button>
+                <button class="btn btn-outline" onclick="downloadPdf()">
+                    <i class="fas fa-file-pdf"></i> PDF 다운로드
+                </button>
+                <button class="btn btn-success" onclick="printDocument()">
+                    <i class="fas fa-print"></i> 인쇄
+                </button>
+                <button class="btn btn-primary" onclick="addToDocBatch()">
+                    <i class="fas fa-list-alt"></i> 공문 목록생성
+                </button>
+            </div>
+            <div class="preview-container">
+                <div class="a4-page" id="previewPage">
+                    <!-- 내부결재 문서가 여기에 렌더링됩니다 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 공문 목록 패널 -->
+        <section class="step-section doc-batch-section" id="docBatchSection" style="display:none;">
+            <div class="step-header">
+                <div class="step-badge" style="background:#7c3aed"><i class="fas fa-list-alt"></i></div>
+                <h2>공문 목록</h2>
+                <div style="margin-left:auto;display:flex;gap:.5rem;align-items:center;">
+                    <span class="batch-count-badge" id="batchCountBadge">0건</span>
+                    <button class="btn btn-sm btn-outline" onclick="clearDocBatch()">
+                        <i class="fas fa-trash"></i> 목록 초기화
+                    </button>
+                </div>
+            </div>
+            <div class="doc-batch-list" id="docBatchList">
+                <p class="doc-batch-empty">목록에 추가된 공문이 없습니다.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="footer">
+        <p>&copy; 2026 AIDocuFlux &nbsp;·&nbsp; 목련통합재가센터 내부결재 자동 생성 시스템</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <!-- 공문 목록 모달 -->
+    <div class="modal-overlay" id="docListModal" onclick="closeDocList(event)">
+        <div class="modal-panel">
+            <div class="modal-header">
+                <h2><i class="fas fa-list-alt"></i> 공문 만들기 이력</h2>
+                <button class="modal-close" onclick="closeDocList()">&#215;</button>
+            </div>
+            <div class="modal-body" style="padding-top:.75rem">
+                <!-- 탭 -->
+                <div class="doclist-tabs">
+                    <button class="dltab active" data-tab="list" onclick="switchDocListTab('list',this)">
+                        <i class="fas fa-list"></i> 목록
+                    </button>
+                    <button class="dltab" data-tab="stats" onclick="switchDocListTab('stats',this)">
+                        <i class="fas fa-chart-bar"></i> 통계
+                    </button>
+                </div>
+
+                <!-- 목록 탭 -->
+                <div id="doclist-tab-list">
+                    <div class="doclist-toolbar">
+                        <input type="text" id="docSearchInput" class="form-control" placeholder="제목 검색..." oninput="filterDocList()">
+                        <a href="/api/export/csv" class="btn btn-sm btn-outline" download>
+                            <i class="fas fa-file-excel"></i> Excel
+                        </a>
+                    </div>
+                    <div id="docListBody">
+                        <p class="doc-list-empty">로딩 중...</p>
+                    </div>
+                </div>
+
+                <!-- 통계 탭 -->
+                <div id="doclist-tab-stats" style="display:none">
+                    <div id="statsBody">
+                        <p class="doc-list-empty">로딩 중...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================
+         공문 유형 관리 모달
+         ====================================================== -->
+    <div class="modal-overlay" id="tmplMgrModal" onclick="closeTmplMgr(event)">
+        <div class="modal-panel modal-panel-wide">
+            <div class="modal-header">
+                <h2><i class="fas fa-cog"></i> 공문 유형 관리</h2>
+                <button class="modal-close" onclick="closeTmplMgr()">×</button>
+            </div>
+            <div class="modal-body" id="tmplMgrBody">
+
+                <!-- 새 유형 추가 폼 -->
+                <div class="tmgr-add-cat-wrap">
+                    <h3 class="tmgr-section-title"><i class="fas fa-plus-circle"></i> 새 공문 유형 추가</h3>
+                    <div class="tmgr-add-cat-form">
+                        <div class="tmgr-form-row">
+                            <div class="tmgr-form-group">
+                                <label>유형 이름 <span class="required-star">*</span></label>
+                                <input type="text" id="newCatName" class="form-control" placeholder="예: 운영위원회, 직원교육...">
+                            </div>
+                            <div class="tmgr-form-group">
+                                <label>설명</label>
+                                <input type="text" id="newCatDesc" class="form-control" placeholder="유형에 대한 간단한 설명">
+                            </div>
+                        </div>
+                        <div class="tmgr-form-row">
+                            <div class="tmgr-form-group">
+                                <label>아이콘 클래스 <a href="https://fontawesome.com/icons" target="_blank" style="font-size:.75rem">(목록보기)</a></label>
+                                <input type="text" id="newCatIcon" class="form-control" placeholder="예: fa-file-alt" value="fa-file-alt">
+                            </div>
+                            <div class="tmgr-form-group tmgr-color-group">
+                                <label>색상</label>
+                                <div class="tmgr-color-row">
+                                    <input type="color" id="newCatColor" value="#2563eb" class="tmgr-color-input">
+                                    <div class="tmgr-color-presets">
+                                        <span class="preset-color" data-color="#2563eb" style="background:#2563eb" title="파랑"></span>
+                                        <span class="preset-color" data-color="#7c3aed" style="background:#7c3aed" title="보라"></span>
+                                        <span class="preset-color" data-color="#16a34a" style="background:#16a34a" title="초록"></span>
+                                        <span class="preset-color" data-color="#ea580c" style="background:#ea580c" title="주황"></span>
+                                        <span class="preset-color" data-color="#0891b2" style="background:#0891b2" title="하늘"></span>
+                                        <span class="preset-color" data-color="#dc2626" style="background:#dc2626" title="빨강"></span>
+                                        <span class="preset-color" data-color="#9333ea" style="background:#9333ea" title="분홍"></span>
+                                        <span class="preset-color" data-color="#64748b" style="background:#64748b" title="회색"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" onclick="addCustomCategory()">
+                            <i class="fas fa-plus"></i> 유형 추가
+                        </button>
+                    </div>
+                </div>
+
+                <div class="tmgr-divider"></div>
+
+                <!-- 기본 공문 유형 목록 (편집 가능) -->
+                <h3 class="tmgr-section-title"><i class="fas fa-layer-group"></i> 기본 공문 유형 <span class="tmgr-section-sub">(세부 항목 내용 편집 가능)</span></h3>
+                <div id="defaultCatList">
+                    <p class="tmgr-empty">로딩 중...</p>
+                </div>
+
+                <div class="tmgr-divider"></div>
+
+                <!-- 커스텀 유형 목록 -->
+                <h3 class="tmgr-section-title"><i class="fas fa-list"></i> 추가된 공문 유형</h3>
+                <div id="customCatList">
+                    <p class="tmgr-empty">추가된 공문 유형이 없습니다.</p>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- 세부 항목 추가/편집 모달 (하위) -->
+    <div class="modal-overlay modal-sub" id="optionEditModal" onclick="closeOptionEditModal(event)">
+        <div class="modal-panel modal-panel-sm">
+            <div class="modal-header">
+                <h2 id="optEditTitle"><i class="fas fa-pen"></i> 세부 항목 추가</h2>
+                <button class="modal-close" onclick="closeOptionEditModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="optEditCatId">
+                <input type="hidden" id="optEditOptId">
+                <div class="form-group">
+                    <label>항목 이름 <span class="required-star">*</span></label>
+                    <input type="text" id="optEditLabel" class="form-control" placeholder="예: 1분기, 계획, 개최">
+                </div>
+                <div class="form-group">
+                    <label>부제목</label>
+                    <input type="text" id="optEditSubLabel" class="form-control" placeholder="예: (3월), 안내문">
+                </div>
+                <div class="form-group">
+                    <label>문서 제목</label>
+                    <input type="text" id="optEditDocTitle" class="form-control" placeholder="예: 2026년도 1분기 운영위원회 개최 안내">
+                </div>
+                <div class="form-group">
+                    <label>본문 내용</label>
+                    <textarea id="optEditBody" rows="8" class="form-control" placeholder="공문 본문을 입력하세요.&#10;&#10;가. 일  시 : &#10;나. 장  소 : &#10;다. 내  용 :"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>부서</label>
+                        <input type="text" id="optEditDept" class="form-control" placeholder="예: 주간보호팀">
+                    </div>
+                    <div class="form-group">
+                        <label>수신</label>
+                        <input type="text" id="optEditReceiver" class="form-control" placeholder="수신처 (선택)">
+                    </div>
+                </div>
+                <div class="action-bar" style="padding:0;margin-top:1rem">
+                    <button class="btn btn-secondary" onclick="closeOptionEditModal()">취소</button>
+                    <button class="btn btn-primary" onclick="saveOptionEdit()">저장</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- 설정 모달 -->
+    <div class="modal-overlay" id="settingsModal" onclick="closeSettings(event)">
+        <div class="modal-panel" style="max-width:620px;width:100%">
+            <div class="modal-header">
+                <h2><i class="fas fa-sliders-h"></i> 설정</h2>
+                <button class="modal-close" onclick="closeSettings()">&#215;</button>
+            </div>
+            <!-- 탭 네비게이션 -->
+            <div class="settings-tab-nav">
+                <button class="stab active" onclick="switchSettingsTab('org')">
+                    <i class="fas fa-building"></i> 기관 설정
+                </button>
+                <button class="stab" id="stabAccounts" onclick="switchSettingsTab('accounts')" style="display:none">
+                    <i class="fas fa-users-cog"></i> 계정 관리
+                </button>
+            </div>
+
+            <!-- 기관 설정 패널 -->
+            <div id="stpOrg" class="settings-tab-panel">
+                <div class="modal-body">
+                    <p class="settings-hint"><i class="fas fa-info-circle"></i> 저장하면 공문 작성 시 자동으로 채워집니다.</p>
+                    <div class="tmgr-form-row">
+                        <div class="tmgr-form-group">
+                            <label>기관명</label>
+                            <input type="text" id="cfg_orgName" class="form-control">
+                        </div>
+                        <div class="tmgr-form-group">
+                            <label>기관 슬로건</label>
+                            <input type="text" id="cfg_orgSub" class="form-control">
+                        </div>
+                    </div>
+                    <div class="tmgr-form-row">
+                        <div class="tmgr-form-group">
+                            <label>전화</label>
+                            <input type="text" id="cfg_phone" class="form-control">
+                        </div>
+                        <div class="tmgr-form-group">
+                            <label>전송(팩스)</label>
+                            <input type="text" id="cfg_fax" class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>주소</label>
+                        <input type="text" id="cfg_address" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>홈페이지</label>
+                        <input type="text" id="cfg_website" class="form-control">
+                    </div>
+                    <div class="tmgr-form-row">
+                        <div class="tmgr-form-group">
+                            <label>사무국장 (검토자)</label>
+                            <input type="text" id="cfg_reviewer" class="form-control">
+                        </div>
+                        <div class="tmgr-form-group">
+                            <label>원장 (결재자)</label>
+                            <input type="text" id="cfg_approver" class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>모바일(담당자 이름 기본값)</label>
+                        <input type="text" id="cfg_drafter" class="form-control" placeholder="이름 입력 (선택)">
+                    </div>
+                    <div class="action-bar" style="padding:0;margin-top:1rem">
+                        <button class="btn btn-secondary" onclick="closeSettings()">취소</button>
+                        <button class="btn btn-primary" onclick="saveSettings()"><i class="fas fa-save"></i> 저장</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 계정 관리 패널 -->
+            <div id="stpAccounts" class="settings-tab-panel" style="display:none">
+                <div class="modal-body">
+
+                    <!-- 사용자 목록 패널 -->
+                    <div id="userListPanel">
+                        <div style="display:flex;justify-content:flex-end;margin-bottom:.75rem">
+                            <button class="btn btn-primary btn-sm" onclick="openAddUserForm()">
+                                <i class="fas fa-user-plus"></i> 계정 추가
+                            </button>
+                        </div>
+                        <div id="userListBody"><p style="text-align:center;color:#999;padding:1.5rem 0">로딩 중...</p></div>
+                    </div>
+
+                    <!-- 계정 추가/수정 폼 -->
+                    <div id="userEditPanel" style="display:none">
+                        <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:1rem">
+                            <button class="btn btn-sm btn-outline" onclick="backToUserList()"><i class="fas fa-arrow-left"></i></button>
+                            <strong id="userEditTitle" style="font-size:.95rem">계정 추가</strong>
+                        </div>
+                        <div id="uf_error" style="display:none;background:#fee2e2;border:1px solid #fca5a5;border-radius:.5rem;padding:.5rem .9rem;margin-bottom:.75rem;color:#b91c1c;font-size:.83rem"></div>
+
+                        <div class="tmgr-form-row">
+                            <div class="tmgr-form-group">
+                                <label>아이디</label>
+                                <input type="text" id="uf_id" class="form-control" placeholder="영문/숫자">
+                            </div>
+                            <div class="tmgr-form-group">
+                                <label>이름</label>
+                                <input type="text" id="uf_name" class="form-control" placeholder="표시 이름">
+                            </div>
+                        </div>
+                        <div class="tmgr-form-row">
+                            <div class="tmgr-form-group">
+                                <label>비밀번호 <span id="uf_pw_hint" style="font-size:.72rem;color:#888;font-weight:400">(변경 시에만 입력)</span></label>
+                                <input type="password" id="uf_password" class="form-control" placeholder="6자 이상">
+                            </div>
+                            <div class="tmgr-form-group">
+                                <label>역할</label>
+                                <select id="uf_role" class="form-control" onchange="onUfRoleChange()">
+                                    <option value="admin">관리자</option>
+                                    <option value="user" selected>일반 사용자</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="activeToggleRow" style="display:none;margin:.5rem 0">
+                            <label style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;cursor:pointer">
+                                <input type="checkbox" id="uf_active"> 계정 활성화
+                            </label>
+                        </div>
+
+                        <!-- 권한 설정 (일반 사용자에만 표시) -->
+                        <div id="permSection">
+                            <div class="perm-section-title"><i class="fas fa-lock" style="margin-right:.3rem"></i> 공문 유형 접근 권한</div>
+                            <p class="perm-section-hint">체크한 유형만 표시됩니다. 모두 해제하면 해당 모든 유형이 숨겨집니다.</p>
+                            <div id="docTypePermGrid" class="perm-checkbox-grid"></div>
+
+                            <div class="perm-section-title" style="margin-top:.9rem"><i class="fas fa-file-alt" style="margin-right:.3rem"></i> 보고서 유형 접근 권한</div>
+                            <div id="rptTypePermGrid" class="perm-checkbox-grid"></div>
+                        </div>
+
+                        <div class="action-bar" style="padding:0;margin-top:1.25rem;justify-content:space-between">
+                            <button id="uf_delete_btn" class="btn btn-danger btn-sm" onclick="deleteUserConfirm()" style="display:none">
+                                <i class="fas fa-trash"></i> 계정 삭제
+                            </button>
+                            <div style="display:flex;gap:.5rem;margin-left:auto">
+                                <button class="btn btn-secondary" onclick="backToUserList()">취소</button>
+                                <button class="btn btn-primary" onclick="saveUser()"><i class="fas fa-save"></i> 저장</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 즐겨찾기 모달 -->
+    <div class="modal-overlay" id="favoritesModal" onclick="closeFavorites(event)">
+        <div class="modal-panel modal-panel-sm">
+            <div class="modal-header">
+                <h2><i class="fas fa-star"></i> 즐겨찾기</h2>
+                <button class="modal-close" onclick="closeFavorites()">&#215;</button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size:.82rem;color:var(--gray-500);margin-bottom:.75rem">선택 시 수신·부서·본문을 자동으로 채움니다.</p>
+                <div id="favListBody">
+                    <p class="doc-list-empty">저장된 즐겨찾기가 없습니다.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 비밀번호 변경 모달 -->
+    <div class="modal-overlay" id="changePwModal" onclick="closeChangePw(event)">
+        <div class="modal-panel modal-panel-sm" style="max-width:380px">
+            <div class="modal-header">
+                <h2><i class="fas fa-key"></i> 비밀번호 변경</h2>
+                <button class="modal-close" onclick="closeChangePw()">&#215;</button>
+            </div>
+            <div class="modal-body">
+                <div id="changePwError" style="display:none;background:#fee2e2;border:1px solid #fca5a5;border-radius:.5rem;padding:.6rem .9rem;margin-bottom:1rem;color:#b91c1c;font-size:.85rem"></div>
+                <div id="changePwSuccess" style="display:none;background:#d1fae5;border:1px solid #6ee7b7;border-radius:.5rem;padding:.6rem .9rem;margin-bottom:1rem;color:#065f46;font-size:.85rem"></div>
+                <div class="form-row" style="flex-direction:column;gap:.75rem">
+                    <div>
+                        <label style="font-size:.82rem;color:var(--gray-600);margin-bottom:.3rem;display:block">현재 비밀번호</label>
+                        <input type="password" id="cpCurrent" class="input-field" placeholder="현재 비밀번호">
+                    </div>
+                    <div>
+                        <label style="font-size:.82rem;color:var(--gray-600);margin-bottom:.3rem;display:block">새 비밀번호</label>
+                        <input type="password" id="cpNew" class="input-field" placeholder="새 비밀번호 (6자 이상)">
+                    </div>
+                    <div>
+                        <label style="font-size:.82rem;color:var(--gray-600);margin-bottom:.3rem;display:block">새 비밀번호 확인</label>
+                        <input type="password" id="cpConfirm" class="input-field" placeholder="새 비밀번호 재입력">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeChangePw()">취소</button>
+                <button class="btn-primary" onclick="submitChangePw()"><i class="fas fa-check"></i> 변경</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    function openChangePw() {
+        document.getElementById('cpCurrent').value = '';
+        document.getElementById('cpNew').value = '';
+        document.getElementById('cpConfirm').value = '';
+        document.getElementById('changePwError').style.display = 'none';
+        document.getElementById('changePwSuccess').style.display = 'none';
+        document.getElementById('changePwModal').classList.add('open');
+    }
+    function closeChangePw(e) {
+        if (e && e.target !== document.getElementById('changePwModal')) return;
+        document.getElementById('changePwModal').classList.remove('open');
+    }
+    async function submitChangePw() {
+        const cur = document.getElementById('cpCurrent').value;
+        const nw  = document.getElementById('cpNew').value;
+        const cf  = document.getElementById('cpConfirm').value;
+        const errEl = document.getElementById('changePwError');
+        const okEl  = document.getElementById('changePwSuccess');
+        errEl.style.display = 'none';
+        okEl.style.display  = 'none';
+        if (!cur || !nw || !cf) { errEl.textContent = '모든 항목을 입력해 주세요.'; errEl.style.display = 'block'; return; }
+        if (nw.length < 6)       { errEl.textContent = '새 비밀번호는 6자 이상이어야 합니다.'; errEl.style.display = 'block'; return; }
+        if (nw !== cf)            { errEl.textContent = '새 비밀번호가 일치하지 않습니다.'; errEl.style.display = 'block'; return; }
+        try {
+            const res = await fetch('/api/auth/change-password', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({current_password: cur, new_password: nw})
+            });
+            const data = await res.json();
+            if (data.success) {
+                okEl.textContent = '비밀번호가 변경되었습니다.';
+                okEl.style.display = 'block';
+                setTimeout(() => document.getElementById('changePwModal').classList.remove('open'), 1500);
+            } else {
+                errEl.textContent = data.error || '변경에 실패했습니다.';
+                errEl.style.display = 'block';
+            }
+        } catch(e) {
+            errEl.textContent = '서버 오류가 발생했습니다.';
+            errEl.style.display = 'block';
+        }
+    }
+    </script>
+
+    <!-- 공통 토스트 메시지 (인쇄/PDF 알림) -->
+    <div id="toastMsg" class="toast-msg" style="display:none"></div>
+</body>
+</html>

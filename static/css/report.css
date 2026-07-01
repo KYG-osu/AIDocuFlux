@@ -1,0 +1,3735 @@
+﻿/* ─────────────────────────────────────────
+   AIDocuFlux  report.css
+   결산·예산 보고서 작성 전용 스타일
+───────────────────────────────────────── */
+
+/* ── 보고서 유형 선택 카드 ── */
+.rpt-type-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.2rem;
+    margin-top: 1rem;
+}
+@media (max-width: 768px) {
+    .rpt-type-grid { grid-template-columns: 1fr; }
+}
+.rpt-type-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .7rem;
+    padding: 2rem 1.5rem;
+    border: 2px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+    cursor: pointer;
+    transition: all .18s;
+    text-align: center;
+}
+.rpt-type-card:hover {
+    border-color: var(--primary);
+    transform: translateY(-3px);
+    box-shadow: 0 6px 20px rgba(37,99,235,.1);
+}
+.rpt-type-card.selected {
+    border-color: var(--primary);
+    background: #eff6ff;
+    box-shadow: 0 0 0 3px rgba(37,99,235,.2);
+}
+.rpt-type-icon {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.rpt-type-icon i { color: #fff; font-size: 1.5rem; }
+.rpt-type-name { font-weight: 700; font-size: 1rem; color: #1e293b; }
+.rpt-type-desc { font-size: .8rem; color: #64748b; }
+
+/* ── 섹션 헤더 ── */
+.rpt-section-wrap {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.rpt-section-header {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    padding: .9rem 1.2rem;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+.rpt-section-header h3 {
+    font-size: .95rem;
+    font-weight: 600;
+    color: #1e293b;
+    margin: 0;
+    flex: 1;
+}
+.rpt-section-badge {
+    padding: .25rem .7rem;
+    border-radius: 100px;
+    font-size: .78rem;
+    font-weight: 700;
+    color: #fff;
+}
+.rpt-section-badge.blue  { background: #2563eb; }
+.rpt-section-badge.orange { background: #b45309; }
+
+/* ── 금액 입력 테이블 ── */
+.rpt-table-wrap { overflow-x: auto; }
+
+.rpt-input-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .82rem;
+}
+.rpt-input-table th {
+    background: #1e293b;
+    color: #fff;
+    font-weight: 600;
+    padding: .55rem .5rem;
+    text-align: center;
+    white-space: nowrap;
+    border: 1px solid #374151;
+}
+.rpt-input-table td {
+    border: 1px solid #e2e8f0;
+    padding: .3rem .4rem;
+    vertical-align: middle;
+}
+.rpt-input-table tbody tr:nth-child(even) { background: #f9fafb; }
+.rpt-input-table tbody tr:hover { background: #eff6ff; }
+
+.col-type  { width: 60px; }
+.col-item  { width: 120px; }
+.col-amt   { width: 120px; }
+.col-diff  { width: 110px; }
+.col-note  { width: 100px; }
+.col-del   { width: 36px; }
+
+/* 구분 셀렉트 */
+.rpt-type-sel {
+    width: 100%;
+    padding: .25rem .3rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font-size: .78rem;
+    background: #fff;
+    text-align: center;
+}
+.rpt-type-sel.row-header { background: #e0f2fe; font-weight: 700; }
+.rpt-type-sel.row-sub    { background: #fafafa; }
+
+/* 인라인 입력 */
+.rpt-cell-input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-size: .82rem;
+    padding: .15rem .25rem;
+    outline: none;
+    font-family: inherit;
+}
+.rpt-cell-input:focus {
+    background: #eff6ff;
+    border-bottom: 2px solid var(--primary);
+}
+.rpt-cell-input.text-right { text-align: right; }
+
+/* 차액 자동계산 셀 */
+.diff-cell {
+    text-align: right;
+    font-weight: 500;
+    padding: .3rem .5rem;
+}
+.diff-positive { color: #16a34a; }
+.diff-negative { color: #dc2626; }
+.diff-zero     { color: #64748b; }
+
+/* 소계 행 */
+.rpt-subtotal-row td {
+    background: #f1f5f9;
+    font-weight: 600;
+}
+/* 합계 행 */
+.rpt-total-row td {
+    background: #1e293b;
+    color: #fff;
+    font-weight: 700;
+    padding: .5rem;
+}
+
+/* 삭제 버튼 */
+.btn-row-del {
+    width: 26px; height: 26px;
+    border: none;
+    background: #fee2e2;
+    color: #dc2626;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: .75rem;
+    display: flex; align-items: center; justify-content: center;
+    margin: auto;
+    transition: background .15s;
+}
+.btn-row-del:hover { background: #dc2626; color: #fff; }
+
+/* 잉여금 카드 */
+.rpt-surplus-wrap .form-group-card { margin-bottom: 0; }
+
+/*  보고서 인쇄 미리보기  */
+#reportPreview {
+    background: #dde3ea;
+    padding: 2rem 1.5rem 0.8rem 1.5rem;
+    border: 1px solid #c8cdd4;
+    border-radius: 12px;
+    margin-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+}
+
+/* 미리보기 전용 페이지 카드 - A4 사이즈 고정 */
+.rpt-preview-page-wrap {
+    width: 100%;
+    max-width: 21cm;
+    min-height: 29.7cm;              /* A4 전체 높이 - 공란 그대로 표시 */
+    background: #fff;
+    box-shadow: 0 4px 18px rgba(0,0,0,.18);
+    border-radius: 2px;
+    margin-bottom: 2.8rem;
+    padding: 1.5cm 1.2cm 0.5cm 1.5cm;  /* 하단 여백 축소 */
+    box-sizing: border-box;
+    position: relative;              /* 페이지번호 절대위치 기준 */
+    overflow: hidden;                /* 분리 전 넘침 숨김 */
+}
+.rpt-preview-page-wrap:last-child { margin-bottom: 0; }
+
+/* 인쇄 크기 (A4) */
+.rpt-page {
+    width: 100%;
+    max-width: 21cm;
+    margin: 0 auto;
+    font-family: '맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    font-size: .82rem;
+    color: #111;
+    line-height: 1.5;
+}
+
+/* 페이지 번호 */
+.rpt-page-num {
+    position: absolute;
+    bottom: 0.45cm;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 9pt;
+    color: #000;
+    pointer-events: none;
+}
+.rpt-agenda-page + .rpt-page-num {
+    max-width: 21cm;
+}
+
+/* 보고서 표지 제목 */
+.rpt-cover {
+    text-align: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #1e293b;
+}
+.rpt-cover-meta {
+    font-size: .75rem;
+    color: #64748b;
+    margin-bottom: .3rem;
+}
+.rpt-cover-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: .4rem;
+}
+.rpt-cover-period {
+    font-size: .82rem;
+    color: #475569;
+}
+.rpt-cover-org {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    margin-top: .6rem;
+    font-size: .8rem;
+    color: #475569;
+}
+.rpt-cover-org span b { color: #1e293b; }
+
+/* 섹션 제목 */
+.rpt-print-section-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 1.5rem 0 .5rem;
+    padding: .4rem .8rem;
+    background: #f1f5f9;
+    border-left: 4px solid #2563eb;
+    border-radius: 0 6px 6px 0;
+}
+
+/* 출력 테이블 */
+.rpt-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .78rem;
+    margin-bottom: 1.2rem;
+}
+.rpt-print-table th {
+    background: #1e293b;
+    color: #fff;
+    padding: .45rem .5rem;
+    text-align: center;
+    border: 1px solid #374151;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.rpt-print-table td {
+    border: 1px solid #cbd5e1;
+    padding: .3rem .5rem;
+}
+.rpt-print-table .row-total td {
+    background: #1e293b;
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+}
+.rpt-print-table .row-total td.text-right { text-align: right; }
+
+.rpt-print-table .row-gwan td {
+    background: #dbeafe;
+    font-weight: 700;
+    font-size: .8rem;
+}
+.rpt-print-table .row-hang td {
+    background: #f0f9ff;
+    font-weight: 600;
+}
+.rpt-print-table .row-mok td {
+    background: #fff;
+    padding-left: 1.5rem;
+}
+.rpt-print-table .text-right { text-align: right; }
+.rpt-print-table .text-center { text-align: center; }
+
+/* 잉여금 요약 박스 */
+.rpt-surplus-box {
+    border: 2px solid #2563eb;
+    border-radius: 8px;
+    padding: .8rem 1.2rem;
+    background: #eff6ff;
+    margin-top: 1.2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .8rem;
+    align-items: center;
+}
+.rpt-surplus-box .surplus-item {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: .8rem;
+}
+.rpt-surplus-box .surplus-label { color: #475569; }
+.rpt-surplus-box .surplus-value { font-weight: 700; color: #1e293b; }
+.rpt-surplus-box .surplus-result .surplus-value {
+    color: #2563eb;
+    font-size: 1rem;
+}
+.rpt-surplus-box .sep { color: #cbd5e1; }
+
+/* 서명란 */
+.rpt-sign-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1.5rem;
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid #e2e8f0;
+}
+.rpt-sign-box {
+    text-align: center;
+    min-width: 80px;
+}
+.rpt-sign-label { font-size: .72rem; color: #64748b; margin-bottom: .3rem; }
+.rpt-sign-line {
+    border-bottom: 1px solid #1e293b;
+    height: 40px;
+    margin-bottom: .2rem;
+}
+.rpt-sign-name { font-size: .78rem; font-weight: 600; }
+
+/* ── 미리보기 상단 버튼 ── */
+.preview-actions {
+    display: flex;
+    gap: .7rem;
+    margin-bottom: 1rem;
+}
+.btn-success {
+    background: #16a34a;
+    color: #fff;
+    border: none;
+    padding: .6rem 1.3rem;
+    border-radius: 8px;
+    font-size: .88rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    transition: background .15s;
+}
+.btn-success:hover { background: #15803d; }
+
+.btn-pdf {
+    background: #dc2626;
+    color: #fff;
+    border: none;
+    padding: .6rem 1.3rem;
+    border-radius: 8px;
+    font-size: .88rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    transition: background .15s;
+}
+.btn-pdf:hover { background: #b91c1c; }
+
+/* preview container should be positioning context for overlays */
+.preview-container {
+    position: relative;
+    overflow-x: auto;   /* A4 가로 페이지가 콘테이너를 벗어나지 않도록 */
+    overflow-y: visible;
+    text-align: center; /* 내부 inline-block 요소 중앙 정렬 */
+}
+
+/* 화면 전용: 재단보고 말풍선 메모 스타일 */
+.fd-notes-layer {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: auto;
+    z-index: 99990;
+}
+.fd-notes-layer .note-bubble {
+    position: absolute;
+    min-width: 36px;
+    min-height: 24px;
+    background: #fff8c9;
+    border: 1px solid #f59e0b;
+    color: #92400e;
+    padding: 6px 8px;
+    border-radius: 8px;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.08);
+    transform-origin: left top;
+    cursor: pointer;
+    font-size: .78rem;
+    white-space: pre-line;
+}
+.fd-notes-layer .note-bubble::after {
+    content: "";
+    position: absolute;
+    left: -8px;
+    top: 8px;
+    width: 0; height: 0;
+    border-top: 8px solid transparent;
+    border-right: 8px solid #fff8c9;
+    border-bottom: 8px solid transparent;
+}
+
+.note-toggle-btn {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    z-index: 100001;
+    display: inline-flex;
+    gap: .4rem;
+    align-items: center;
+}
+.note-toggle-btn .btn {
+    padding: .4rem .6rem;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    cursor: pointer;
+    font-size: .82rem;
+}
+.note-toggle-btn .btn.active {
+    background: #fef3c7;
+    border-color: #f59e0b;
+}
+
+/* 화면 전용(인쇄 제외) */
+.fd-noprint, .note-toggle-btn, .fd-notes-layer { -webkit-print-color-adjust: exact; }
+@media print {
+    .fd-noprint, .note-toggle-btn { display: none !important; }
+}
+
+/* ── Shift+마우스오버 폰트크기 툴팁 ── */
+#fontSizeTooltip {
+    display: none;
+    position: fixed;
+    z-index: 99999;
+    background: rgba(15, 23, 42, .9);
+    color: #e2e8f0;
+    font-size: 12px;
+    font-family: 'Noto Sans KR', monospace;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,.35);
+    letter-spacing: .02em;
+}
+
+/* ── 부의안건 첫 페이지 ── */
+/* 엑셀 페이지 레이아웃 기준: 위 1.9cm / 아래 0.3cm / 왼 1.8cm / 오른 0.5cm */
+.rpt-agenda-page {
+    width: 100%;
+    max-width: 21cm;
+    margin: 0 auto 2rem;
+    font-family: '돋움', 'Dotum', 'Noto Sans KR', sans-serif;
+    font-size: .9rem;
+    color: #111;
+    padding: 2.8cm 1.8cm 0.3cm 1.8cm;  /* 위쪽 여백: 2.8cm, 좌우: 1.8cm */
+    box-sizing: border-box;
+    page-break-after: always;
+    break-after: page;
+    min-height: 27cm;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2.2rem;
+}
+.rpt-agenda-page .agenda-title {
+    font-family: '돋움', 'Dotum', sans-serif;
+    font-size: 2rem;     /* 32px */
+    font-weight: 700;
+    letter-spacing: .35em;
+    text-align: center;
+    width: 100%;
+    margin-bottom: 3rem;
+}
+.rpt-agenda-page .agenda-block { display: none; } /* 미사용 */
+
+/* 서브테이블 우측 끝선을 의결사항 우측 끝선에 맞추는 래퍼 */
+.rpt-agenda-tables-wrap {
+    display: flex;
+    flex-direction: column;
+    align-self: center;  /* 테이블 가운데 정렬 */
+}
+.rpt-agenda-tables-wrap > .rpt-agenda-sub-table {
+    width: calc(12.09cm + 1.11cm + 1.96cm);  /* info(12.09) + gap(1.11) + side(1.96) = 15.16cm — 의결사항 우측 끝선 정렬 */
+}
+
+/* 의안번호+의결+년월일 테이블 + 의결사항 박스 */
+.rpt-agenda-main-wrap {
+    display: flex;
+    align-items: stretch;
+    gap: 1.11cm;         /* 제6호 우측 ~ 의결사항 좌측 간격 */
+    border: none;
+}
+.rpt-agenda-info-table {
+    border-collapse: collapse;
+    border: 3px solid #1e3a8a;  /* 외곽선 굵게 */
+    table-layout: fixed;
+    width: 12.09cm;     /* a-lbl(3.76) + a-val(8.33) — fixed layout 열 너비 강제 */
+}
+.rpt-agenda-info-table td {
+    border: 3px solid #1e3a8a;  /* 내부 선 굵게 */
+    padding: .6rem .5rem;
+    font-size: 1.5rem;   /* 18pt */
+    font-family: '돋움', 'Dotum', sans-serif;
+    vertical-align: middle;
+    line-height: 1.15;   /* 38.4px → 27.6px */
+}
+.rpt-agenda-info-table .a-lbl {
+    text-align: center;
+    font-weight: 600;
+    white-space: nowrap;
+    width: 3.76cm;       /* 의안번호 열 너비 */
+    letter-spacing: .05em;  /* 기본값: 1.2px */
+}
+/* 의결 행 — "의    결" (nbsp 4개 포함) → 자간 0 */
+.rpt-agenda-info-table tbody tr:nth-child(2) td.a-lbl {
+    letter-spacing: 0px;
+}
+/* 년월일 행 — "년월일" 3글자 균등 배치 → 자간 0.75em */
+.rpt-agenda-info-table tbody tr:nth-child(3) td.a-lbl {
+    letter-spacing: 0.75em;
+}
+.rpt-agenda-info-table .a-val {
+    text-align: center;
+    width: 8.33cm;       /* 제6호 열 너비 */
+}
+
+/* 의결사항 세로 박스 */
+.rpt-agenda-side {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    border: 3px solid #1e3a8a;  /* 굵게 */
+    padding: .4rem 0;
+    font-size: 1.5rem;   /* 18pt */
+    font-family: '돋움', 'Dotum', sans-serif;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: .3em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.96cm;       /* 의결사항 열 너비 */
+    box-sizing: border-box;
+}
+
+/* 의결 행 — 에 border-bottom 제거 + 세로 1.1cm */
+.rpt-agenda-info-table tbody tr:nth-child(2) td {
+    border-bottom: none;
+    padding-top: .44rem;
+    padding-bottom: .44rem;
+}
+/* 년월일 행 — border-top 제거 + 세로 1.1cm */
+.rpt-agenda-info-table tbody tr:nth-child(3) td {
+    border-top: none;
+    padding-top: .44rem;
+    padding-bottom: .44rem;
+}
+
+/* 년월일 아래 ↔ 안건명 테이블 사이 간격 */
+.rpt-agenda-main-wrap + .rpt-agenda-sub-table {
+    margin-top: 130px;
+}
+
+/* 안건명 ↔ 제출자 테이블 사이 간격 */
+.rpt-agenda-sub-table + .rpt-agenda-sub-table {
+    margin-top: 130px;
+}
+
+/* 안건명 / 제출자·제출연월일 서브 테이블 */
+.rpt-agenda-sub-table {
+    border-collapse: collapse;
+    border: 3px solid #1e3a8a;  /* 굵게 */
+    table-layout: fixed;
+}
+.rpt-agenda-sub-table td {
+    border: 3px solid #1e3a8a;  /* 굵게 */
+    padding: .6rem .5rem;
+    font-size: 1.5rem;   /* 18pt */
+    font-family: '돋움', 'Dotum', sans-serif;
+    vertical-align: middle;
+}
+.rpt-agenda-sub-table .a-lbl {
+    text-align: center;
+    font-weight: 700;        /* 굵게 */
+    font-size: 1.33rem;     /* 16pt */
+    white-space: nowrap;
+    width: 3.76cm;           /* 의안번호 열 너비와 동일 */
+    letter-spacing: .05em;
+}
+.rpt-agenda-sub-table .a-val {
+    text-align: center;
+    line-height: 1.7;
+    font-size: 1.33rem;  /* 16pt */
+    font-weight: 700;    /* 굵게 */
+    /* width: auto — 래퍼 100%에 맞춰 a-lbl 이후 나머지 공간 자동 채움 */
+}
+
+/* ── 의안설명서 페이지 (55페이지) ── */
+.rpt-memo-page {
+    width: 100%;
+    font-family: '돋움', 'Dotum', 'Noto Sans KR', sans-serif;
+    font-size: 9.5pt;
+    color: #111;
+    line-height: 1.65;
+    padding: 1.8cm 1.5cm 1cm 1.8cm;
+    box-sizing: border-box;
+}
+.rpt-memo-page .memo-header {
+    font-size: 10pt;
+    font-weight: 700;
+    border-bottom: 2px solid #111;
+    padding-bottom: .35rem;
+    margin-bottom: 1.2rem;
+    letter-spacing: .02em;
+}
+.rpt-memo-page .memo-section {
+    margin-bottom: 1.1rem;
+}
+.rpt-memo-page .memo-section-title {
+    font-weight: 700;
+    font-size: 9.5pt;
+    margin-bottom: .4rem;
+}
+.rpt-memo-page .memo-item {
+    padding-left: .4rem;
+    margin-bottom: .25rem;
+    word-break: keep-all;
+}
+/* 주요내용 2열 요약 테이블 */
+.rpt-memo-summary {
+    display: table;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+    margin-top: .4rem;
+}
+.rpt-memo-summary .ms-row {
+    display: table-row;
+}
+.rpt-memo-summary .ms-cell {
+    display: table-cell;
+    width: 50%;
+    padding: .12rem .4rem;
+    vertical-align: top;
+}
+.rpt-memo-summary .ms-cell.right {
+    border-left: 1px solid #ccc;
+    padding-left: .8rem;
+}
+.rpt-memo-summary .ms-item {
+    display: flex;
+    justify-content: space-between;
+    padding: .1rem 0;
+}
+.rpt-memo-summary .ms-item .ms-name {
+    flex: 1;
+    white-space: nowrap;
+    margin-right: .5rem;
+}
+.rpt-memo-summary .ms-item .ms-amt {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.rpt-memo-summary .ms-total {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid #999;
+    margin-top: .25rem;
+    padding-top: .2rem;
+    font-weight: 700;
+}
+.rpt-memo-summary .ms-header {
+    font-weight: 700;
+    text-align: center;
+    border-bottom: 1px solid #555;
+    margin-bottom: .3rem;
+    padding-bottom: .2rem;
+    font-size: 9.5pt;
+    letter-spacing: .05em;
+}
+
+/* ── 첨부서류 페이지 (56페이지) ── */
+.rpt-attach-page {
+    width: 100%;
+    font-family: '맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    font-size: 10pt;
+    color: #111;
+    padding: 2cm 1.8cm 1cm 2cm;
+    box-sizing: border-box;
+    min-height: 24cm;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2.5rem;
+}
+.rpt-attach-page .attach-main-title {
+    font-family: '맑은 고딕', 'Malgun Gothic', sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: .4em;
+    text-align: center;
+}
+.rpt-attach-page .attach-sub-title {
+    font-size: 12pt;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 1.2rem;
+    position: relative;
+    padding-bottom: .6rem;
+}
+.rpt-attach-page .attach-sub-title::after {
+    content: '';
+    display: block;
+    width: 100%;
+    border-bottom: 2px solid #111;
+    position: absolute;
+    bottom: 0; left: 0;
+}
+.rpt-attach-page .attach-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    max-width: 14cm;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.rpt-attach-page .attach-list li {
+    display: flex;
+    gap: .6rem;
+    font-size: 10.5pt;
+    align-items: baseline;
+}
+.rpt-attach-page .attach-list li .a-no {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* ── 결산 총괄표 페이지 (57페이지) ── */
+.rpt-summary-page {
+    width: 100%;
+    font-family: '맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    font-size: 8.5pt;
+    color: #111;
+    padding: 1.5cm 1.2cm 1cm 1.5cm;
+    box-sizing: border-box;
+}
+.rpt-summary-page .sum-title {
+    font-family: '맑은 고딕', 'Malgun Gothic', sans-serif;
+    font-size: 13pt;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: .1em;
+    margin-bottom: .7rem;
+}
+.rpt-summary-page .sum-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8pt;
+    margin-bottom: .5rem;
+    color: #333;
+}
+.rpt-summary-page .sum-section-label {
+    font-weight: 700;
+    font-size: 9pt;
+    margin: .6rem 0 .2rem;
+    padding-left: .2rem;
+}
+.rpt-sum-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.2pt;
+}
+.rpt-sum-table th,
+.rpt-sum-table td {
+    border: 1px solid #555;
+    padding: .22rem .4rem;
+    vertical-align: middle;
+}
+.rpt-sum-table thead th {
+    background: #e8ecf3;
+    text-align: center;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.rpt-sum-table .td-gwan {
+    font-weight: 700;
+    background: #f4f6fa;
+}
+.rpt-sum-table .td-hang { padding-left: .8rem; }
+.rpt-sum-table .td-no   { text-align: center; }
+.rpt-sum-table .td-amt  { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rpt-sum-table .td-minus { color: #b00; text-align: right; }
+.rpt-sum-table tr.sum-total td {
+    font-weight: 700;
+    background: #eef1f7;
+    border-top: 2px solid #333;
+}
+
+/* ── 인쇄 미디어 ── */
+@page {
+    size: A4;
+    margin: 3mm 12mm 5mm 12mm;  /* 위3 아래5 왼12 오른12 */
+}
+
+@media print {
+    /* 기본 @page (Ctrl+P 대응) */
+    @page { size: A4 portrait; margin: 8mm 10mm 8mm 10mm; }
+
+    /* 배경색·테두리 색상 그대로 출력 */
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    html, body { margin: 0 !important; padding: 0 !important; background: #fff; }
+    body { background: #fff; }
+    .main-container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+    
+    /* 기본: UI 요소 + 미리보기 액션 버튼 숨김 */
+    .header, .footer, .active-users-panel { display: none !important; }
+    .preview-actions { display: none !important; }
+    /* 눈금자 하위 요소만 숨기고 .preview-ruler-wrap 래퍼는 유지 (내부 콘텐츠 보호) */
+    .preview-ruler-h, .preview-ruler-v, .preview-ruler-h-labels, .preview-ruler-v-labels,
+    .preview-ruler-corner, .preview-ruler-h-label, .preview-ruler-v-label,
+    .print-layout-border, .print-layout-line { display: none !important; }
+    /* 인쇄 모드에서 display:block으로 재정의되는 print-layout-border 요소의 테두리 제거 */
+    body.print-foundation .fd-page-wrap.print-layout-border,
+    body.print-foundation .a4-page.print-layout-border,
+    body.print-bp .bp-page.print-layout-border,
+    body.print-report .rpt-preview-page-wrap.print-layout-border,
+    body.print-report .a4-page.print-layout-border,
+    body.print-gianser .gianser-doc.print-layout-border {
+        border: none !important;
+    }
+    /* 인쇄 모드 시 .preview-ruler-wrap는 반드시 표시 (CubePDF 등 가상 프린터 대응) */
+    body.print-report .preview-ruler-wrap,
+    body.print-gianser .preview-ruler-wrap,
+    body.print-foundation .preview-ruler-wrap,
+    body.print-bp .preview-ruler-wrap { display: block !important; }
+    /* 인쇄 클래스가 없을 때만 모든 step-section 숨김 (클래스 있으면 개별 제어) */
+    body:not(.print-report):not(.print-gianser):not(.print-foundation):not(.print-bp) .step-section {
+        display: none !important;
+    }
+    /* 각 인쇄 모드: 대상 섹션 외 step-section 숨김 + 대상 섹션 표시 */
+    body.print-report .step-section:not(#rptStep4),
+    body.print-gianser .step-section:not(#gianserPreviewSection),
+    body.print-foundation .step-section:not(#foundationPreviewSection),
+    body.print-bp .step-section:not(#bizplanPreviewSection) { display: none !important; }
+    
+    /* body.print-report → 보고서(#rptStep4)만 표시 */
+    body.print-report #rptStep4 {
+        display: block !important; padding: 0; box-shadow: none; border: none;
+    }
+    /* body.print-gianser → 기안서(#gianserPreviewSection)만 표시 */
+    body.print-gianser #gianserPreviewSection {
+        display: block !important; padding: 0; box-shadow: none !important; border: none !important;
+    }
+    body.print-gianser #gianserPreviewSection .preview-container {
+        background: none !important; padding: 0 !important; box-shadow: none !important; border: none !important;
+    }
+    /* body.print-foundation → 재단보고(#foundationPreviewSection)만 표시 */
+    body.print-foundation #foundationPreviewSection {
+        display: block !important; padding: 0 !important; margin: 0 !important;
+        box-shadow: none; border: none;
+    }
+    body.print-foundation #foundationPreview {
+        background: #fff; border: none; padding: 0 !important; margin: 0 !important;
+        display: block; overflow: visible !important; min-height: 0;
+        width: auto !important; height: auto !important;
+        transform: none !important;
+    }
+    body.print-foundation #fd-preview-scaler {
+        transform: none !important; display: block; gap: 0;
+        width: auto !important; height: auto !important;
+        overflow: auto !important; max-height: none !important;
+    }
+    /* ── 재단보고 인쇄 상세 ── */
+    body.print-foundation { margin: 0 !important; padding: 0 !important; line-height: 1.35; }
+    body.print-foundation .main-container { margin: 0 !important; padding: 0 !important; }
+    /* Edge @page size 미지원 fallback: 가로 방향 강제 */
+    body.fd-edge-landscape.print-foundation {
+        width: 297mm !important; height: 210mm !important; overflow: hidden !important;
+    }
+    body.fd-edge-landscape.print-foundation .main-container {
+        width: 297mm !important; max-width: 297mm !important;
+    }
+    body.print-foundation .fd-page-wrap {
+        box-shadow: none; border-radius: 0;
+        margin: 0 0 5mm 0; padding: 0;
+        width: 100% !important; max-width: 29.7cm;
+        height: 18.8cm; min-height: 0;
+        page-break-after: avoid; break-after: avoid;
+        position: relative; overflow: hidden !important;
+        clip-path: none; transform: none !important;
+        display: block !important;  /* .print-layout-border{display:none} 오버라이드 */
+    }
+    body.print-foundation .fd-page-wrap + .fd-page-wrap {
+        page-break-before: always; break-before: page;
+    }
+    body.print-foundation .fd-act-print-table,
+    body.print-foundation .fd-fin-print-table,
+    body.print-foundation .fd-elder-print-table { font-size: 16px; }
+    /* 인쇄 시 줄간격·자간 보정 (Edge 인쇄 엔진 차이 대응) */
+    body.print-foundation .fd-content-page,
+    body.print-foundation .fd-cover-page { line-height: 1.35 !important; }
+    body.print-foundation .fd-act-print-table td,
+    body.print-foundation .fd-act-print-table th,
+    body.print-foundation .fd-fin-print-table td,
+    body.print-foundation .fd-fin-print-table th,
+    body.print-foundation .fd-elder-print-table td,
+    body.print-foundation .fd-elder-print-table th { line-height: 1.25 !important; letter-spacing: 0 !important; }
+    body.print-foundation .fd-sub-label,
+    body.print-foundation .fd-page-section-title { line-height: 1.3 !important; }
+    body.print-foundation .fd-act-print-table tr,
+    body.print-foundation .fd-fin-print-table tr,
+    body.print-foundation .fd-elder-print-table tr {
+        page-break-inside: avoid; break-inside: avoid;
+    }
+    body.print-foundation .fd-act-print-table thead,
+    body.print-foundation .fd-fin-print-table thead,
+    body.print-foundation .fd-elder-print-table thead {
+        page-break-after: avoid; break-after: avoid;
+    }
+    body.print-foundation .rpt-page-num {
+        display: block; position: absolute;
+        bottom: 3mm; left: 0; right: 0;
+        text-align: center; font-size: 9pt; color: #000;
+        z-index: 10; pointer-events: none; background: transparent;
+    }
+    body.print-foundation .fd-page-wrap > * {
+        page-break-after: auto !important; break-after: auto !important;
+    }
+    /* body.print-bp → 사업계획서(#bizplanPreviewSection)만 표시 */
+    body.print-bp #bizplanPreviewSection {
+        display: block !important; padding: 0 !important; margin: 0 !important;
+        box-shadow: none !important; border: none !important; background: #fff !important; width: 100% !important;
+    }
+    #reportPreview { background: #fff; border: none; padding: 0; display: block; }
+
+    /* 미리보기 카드 → 인쇄 시 그림자·여백 제거, 페이지 분리 */
+    .rpt-preview-page-wrap {
+        box-shadow: none;
+        border-radius: 0;
+        margin: 0;
+        padding: 0;
+        page-break-after: avoid;
+        break-after: avoid;
+        position: relative;
+        overflow: visible !important;  /* 페이지번호 클리핑 방지 */
+        width: 100%;
+        min-height: 285mm;  /* A4(297mm) - @page여백(8mm) ≈ 285mm, 페이지번호 하단 고정용 */
+        box-sizing: border-box;
+        display: block !important;  /* .print-layout-border{display:none} 오버라이드 */
+    }
+    .rpt-preview-page-wrap + .rpt-preview-page-wrap {
+        page-break-before: always;
+        break-before: page;
+    }
+    .rpt-preview-page-wrap:last-child {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+
+    /* Prevent double page-breaks: let the wrapper control page breaks
+       (child page elements inside the wrapper should not force additional breaks) */
+    .rpt-preview-page-wrap > .rpt-agenda-page,
+    .rpt-preview-page-wrap > .rpt-memo-page,
+    .rpt-preview-page-wrap > .rpt-attach-page,
+    .rpt-preview-page-wrap > .rpt-summary-page,
+    .rpt-preview-page-wrap > .rpt-page {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+
+    /* For foundation-print mode, avoid child elements forcing extra breaks */
+    body.print-foundation .fd-page-wrap > * {
+        page-break-after: auto !important;
+        break-after: auto !important;
+    }
+
+    /* ── 사업계획서(BP) 인쇄 ── */
+    body.print-bp, body.print-bp html { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+    body.print-bp { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+    body.print-bp .active-users-panel,
+    body.print-bp .header,
+    body.print-bp .footer,
+    body.print-bp footer,
+    body.print-bp .step-section,
+    body.print-bp .preview-actions,
+    body.print-bp #rptStep1,
+    body.print-bp #rptStep2,
+    body.print-bp #rptStep3,
+    body.print-bp #rptStep4,
+    body.print-bp #bizplanSection,
+    body.print-bp #gianserSection,
+    body.print-bp #foundationSection,
+    body.print-bp #rptBoardSubGrid,
+    body.print-bp #rptMainTypeGrid,
+    body.print-bp #bpYearPanel,
+    body.print-bp #fdMonthPanel { display: none !important; }
+    body.print-bp .main-container { max-width: none !important; margin: 0 !important; padding: 0 !important; width: 100% !important; background: #fff !important; }
+    body.print-bp #bizplanPreviewSection { display: block !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; border: none !important; background: #fff !important; width: 100% !important; }
+    body.print-bp .preview-container { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+    body.print-bp #bizplanPreview { background: #fff !important; padding: 0 !important; border: none !important; border-radius: 0 !important; margin: 0 !important; }
+    body.print-bp #bp-preview-scaler {
+        display: flex !important;
+        flex-direction: column;
+        align-items: center;
+        transform: none !important;
+        width: auto !important;
+        gap: 0 !important;
+        height: auto !important;
+        background: #fff !important;
+    }
+    body.print-bp .bp-page {
+        width: 21cm !important;
+        min-height: 285mm !important;  /* A4(297mm) - @page여백(8mm) ≈ 285mm */
+        max-height: 288mm !important;  /* A4 가용높이(289mm)를 절대 넘지 않도록 상한 */
+        padding: 0.8cm 1.5cm 1.5cm 1.5cm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: avoid;
+        break-after: avoid;
+        overflow: hidden !important;
+        position: relative;
+        font-size: 9pt !important;
+        line-height: 1.45 !important;
+        background: #fff !important;
+        display: block !important;  /* .print-layout-border{display:none} 오버라이드 */
+    }
+    body.print-bp .bp-page + .bp-page {
+        page-break-before: always;
+        break-before: page;
+    }
+    body.print-bp .bp-page:last-child {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+        min-height: 280mm !important;
+        max-height: 288mm !important;
+        padding-bottom: 0.6cm !important;
+    }
+    body.print-bp .bp-page > * {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    body.print-bp .bp-page table {
+        page-break-inside: auto !important;
+        break-inside: auto !important;
+        font-size: 8.2pt !important;
+    }
+    body.print-bp .bp-page table th {
+        font-size: 8.2pt !important;
+        padding: .25rem .35rem !important;
+    }
+    body.print-bp .bp-page table td {
+        font-size: 8pt !important;
+        padding: .2rem .35rem !important;
+    }
+    body.print-bp .bp-page table tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    body.print-bp .bp-page table thead {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+    /* 페이지 번호: 각 페이지 하단 중앙에 고정 */
+    body.print-bp .bp-page-num {
+        display: block !important;
+        position: absolute !important;
+        bottom: 3mm;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 8.5pt;
+        color: #555;
+        border-top: 1px solid #e2e8f0;
+        margin: 0 !important;
+        padding-top: .5rem !important;
+    }
+    /* 페이지 번호: 각 페이지 하단 중앙 (wrapper min-height+absolute) */
+    .rpt-page-num {
+        display: block !important;
+        position: absolute;
+        bottom: 3mm;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 9pt;
+        color: #333;
+        z-index: 10;
+        pointer-events: none;
+        background: transparent;
+    }
+
+    /* ── 페이지 경계에서 내용 잘림 방지 ── */
+    /* 리스트/항목 단위로 분리되지 않도록 */
+    .rpt-print-table tr,
+    .rpt-print-table tbody tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    .rpt-print-table thead {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+    .rpt-print-section-title {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+    .rpt-cover {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    .rpt-surplus-box {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    .rpt-sign-row {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    /* rpt-page 내 모든 블록 요소가 항목 단위로 잘리지 않도록 */
+    .rpt-page > * {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    .rpt-page .rpt-print-table {
+        page-break-inside: auto !important;
+        break-inside: auto !important;
+    }
+    /* 테이블 행을 제외한 나머지는 항목 단위 분리 방지 */
+    .rpt-summary-page .rpt-sum-table tbody tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    .rpt-memo-page .memo-section {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    /* ── 부의안건 첫 페이지 ── */
+    .rpt-agenda-page {
+        max-width: 100%;
+        width: 100%;
+        margin: 0;
+        padding: 1.2cm 0.5cm 0.3cm 1.8cm;
+        min-height: 0;
+        box-sizing: border-box;
+        page-break-after: avoid;
+        break-after: avoid;
+    }
+    .rpt-agenda-page .agenda-title {
+        font-size: 2.2rem;  /* 인쇄 시 약간 축소 */
+    }
+    .rpt-agenda-info-table td,
+    .rpt-agenda-sub-table td {
+        font-size: 18pt;
+    }
+    .rpt-agenda-sub-table .a-lbl {
+        font-size: 16pt;
+        font-weight: 700;
+    }
+    .rpt-agenda-sub-table .a-val {
+        font-size: 16pt;
+        font-weight: 700;
+    }
+    .rpt-agenda-side {
+        font-size: 18pt;
+    }
+
+    /* ── 첨부서류 페이지 (인쇄) ── */
+    .rpt-attach-page {
+        min-height: 0;
+        padding: 1.5cm 1.2cm 1cm 1.5cm;
+    }
+
+    /* ── 의안설명서 페이지 (인쇄) ── */
+    .rpt-memo-page {
+        padding: 1.2cm 1.2cm 1cm 1.5cm;
+    }
+
+    /* ── 결산 총괄표 페이지 (인쇄) ── */
+    .rpt-summary-page {
+        padding: 1.2cm 1.2cm 1cm 1.5cm;
+    }
+
+    /* ── 메인 내용 페이지 ── */
+    .rpt-page {
+        max-width: 100%;
+        font-size: 9pt;
+        padding: 0.6cm 1.2cm 1.2cm 1.5cm;
+        box-sizing: border-box;
+    }
+
+    /* 보고서 표지 */
+    .rpt-cover-title  { font-size: 13.5pt; }
+    .rpt-cover-meta   { font-size: 8.5pt; }
+    .rpt-cover-period { font-size: 9pt; }
+    .rpt-cover-org    { font-size: 8.5pt; }
+
+    /* 섹션 제목 */
+    .rpt-print-section-title { font-size: 9.5pt; }
+
+    /* 출력 테이블 */
+    .rpt-print-table {
+        font-size: 8.5pt;
+        page-break-inside: auto;
+    }
+    .rpt-print-table th {
+        font-size: 8.5pt;
+        padding: .4rem .45rem;
+    }
+    .rpt-print-table td {
+        font-size: 8.5pt;
+        padding: .25rem .45rem;
+    }
+    .rpt-print-table tr { page-break-inside: avoid; }
+
+    /* 잉여금 박스 */
+    .rpt-surplus-box {
+        font-size: 8.5pt;
+        page-break-inside: avoid;
+    }
+
+    /* 서명란 */
+    .rpt-sign-row { page-break-inside: avoid; }
+    .rpt-sign-label { font-size: 7.5pt; }
+    .rpt-sign-name  { font-size: 8pt; }
+
+    /* ── 양식 문서 ── */
+    .gianser-doc {
+        max-width: 100%;
+        width: 100%;
+        padding: 1.9cm 1.2cm 1.5cm 1.8cm;
+        box-sizing: border-box;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        outline: none !important;
+        display: block !important;  /* .print-layout-border{display:none} 오버라이드 */
+    }
+    .gianser-doc-footer {
+        border-top: none !important;
+    }
+    .gianser-doc-title { font-size: 2rem; }
+    .gianser-info-table td { font-size: 9.5pt; }
+    .gianser-lbl     { font-size: 9pt; }
+    .gianser-sub-lbl { font-size: 8.5pt; }
+    .gianser-body-cell { font-size: 9.5pt; min-height: 120px; }
+    .gianser-print-photos img { max-width: 200px; max-height: 150px; border: none !important; }
+    .gianser-approval-table th,
+    .gianser-approval-table td { font-size: 8pt; }
+
+    /* ── 위임장 인쇄 ── */
+    .wij-doc { padding: 1.5cm 1.8cm !important; }
+    .wij-main-table td { border-color: #000 !important; font-size: 9pt; }
+    .wij-main-table { border-color: #000 !important; }
+    .wij-title-cell { font-size: 20pt !important; }
+    .wij-byeolji { font-size: 8pt; color: #000; }
+    .wij-note-cell { font-size: 8pt; }
+}
+
+/* ══════════════════════════════════════════
+   재단보고 (Foundation Report) 스타일
+══════════════════════════════════════════ */
+
+/* ── 입력 폼 테이블 공통 ── */
+.fd-table-wrap {
+    overflow-x: auto;
+    margin-top: .5rem;
+}
+
+/* 업무결과 입력 테이블 */
+.fd-act-input-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .82rem;
+    min-width: 700px;
+}
+.fd-act-input-table th {
+    background: #1e293b;
+    color: #fff;
+    padding: .4rem .5rem;
+    text-align: center;
+    border: 1px solid #374151;
+    font-weight: 600;
+    font-size: .78rem;
+}
+.fd-act-input-table td {
+    border: 1px solid #e2e8f0;
+    padding: .25rem .3rem;
+    vertical-align: top;
+}
+.fd-act-input-table tbody tr:nth-child(odd) { background: #f9fafb; }
+.fd-row-num { text-align: center; font-weight: 600; vertical-align: middle !important; }
+
+/* textarea 인라인 입력 */
+.fd-cell-ta {
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-size: .8rem;
+    padding: .2rem .25rem;
+    outline: none;
+    font-family: inherit;
+    resize: vertical;
+    line-height: 1.5;
+}
+.fd-cell-ta:focus {
+    background: #eff6ff;
+    border-bottom: 2px solid var(--primary);
+}
+
+/* 병합된 특이사항 셀 */
+.fd-note-merged {
+    height: 100%;
+    min-height: 260px;
+    resize: vertical;
+}
+
+/* 기본 업무내용 - 편집 가능 (초록색 힌트) */
+.fd-default-work {
+    background: #f0fdf4;
+    color: #166534;
+}
+
+/* 자금현황 입력 테이블 */
+.fd-fin-input-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .8rem;
+    min-width: 900px;
+}
+.fd-fin-input-table th {
+    background: #1e3a8a;
+    color: #fff;
+    padding: .4rem .4rem;
+    text-align: center;
+    border: 1px solid #1e40af;
+    font-weight: 600;
+    font-size: .76rem;
+    white-space: nowrap;
+}
+.fd-fin-input-table td {
+    border: 1px solid #e2e8f0;
+    padding: .2rem .3rem;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+.fd-fin-input-table tbody tr:nth-child(even):not(.fd-subtotal-row) { background: #f9fafb; }
+
+/* 금액 입력 인라인 */
+.fd-amt-input {
+    width: 100%;
+    min-width: 70px;
+    border: none;
+    background: transparent;
+    font-size: .78rem;
+    text-align: right;
+    padding: .1rem .25rem;
+    outline: none;
+    font-family: inherit;
+}
+.fd-amt-input:focus {
+    background: #eff6ff;
+    border-bottom: 2px solid var(--primary);
+}
+.fd-note-input {
+    width: 100%;
+    min-width: 90px;
+    border: none;
+    background: transparent;
+    font-size: .76rem;
+    padding: .1rem .25rem;
+    outline: none;
+    font-family: inherit;
+}
+.fd-note-input:focus { background: #fef9c3; }
+
+/* 계산셀 (증감액/증감율) */
+.fd-calc-cell {
+    font-size: .76rem;
+    padding: .2rem .35rem;
+    vertical-align: middle;
+}
+
+/* 소계 행 */
+.fd-subtotal-row td {
+    background: #1e293b !important;
+    color: #fff !important;
+    font-weight: 700;
+    font-size: .78rem;
+}
+
+/* 어르신 현황 입력 테이블 */
+.fd-elder-input-table {
+    border-collapse: collapse;
+    font-size: .85rem;
+}
+.fd-elder-input-table th {
+    background: #1e293b;
+    color: #fff;
+    padding: .45rem .8rem;
+    text-align: center;
+    border: 1px solid #374151;
+    font-weight: 600;
+}
+.fd-elder-input-table td {
+    border: 1px solid #e2e8f0;
+    padding: .3rem .6rem;
+    vertical-align: middle;
+}
+.fd-elder-input-table tbody tr:nth-child(even) { background: #f9fafb; }
+
+/* ── 직원회의 참고자료 (화면 전용) ── */
+.fd-noprint { /* 화면에서 표시, 인쇄 시 숨김 */ }
+@media print { .fd-noprint { display: none !important; } }
+.fd-ref-hint {
+    font-size: .75rem; font-weight: 400; color: #64748b; margin-left: .5rem;
+}
+.fd-ref-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.4rem;
+    margin-top: .6rem;
+}
+.fd-ref-year-label {
+    font-weight: 700; font-size: .88rem; color: #1d4ed8; margin-bottom: .35rem;
+}
+.fd-ref-table {
+    width: 100%; border-collapse: collapse; font-size: .76rem;
+}
+.fd-ref-table th, .fd-ref-table td {
+    border: 1px solid #cbd5e1; padding: .22rem .35rem; vertical-align: middle;
+}
+.fd-ref-table th {
+    background: #dbeafe; text-align: center; font-weight: 600; font-size: .75rem;
+}
+.fd-ref-lbl {
+    background: #f8fafc; font-weight: 500; white-space: nowrap; font-size: .75rem;
+}
+.fd-ref-input {
+    width: 100%; border: none; outline: none; text-align: right;
+    font-size: .75rem; padding: .1rem .15rem; background: transparent; font-family: inherit;
+}
+.fd-ref-input:focus { background: #fef9c3; }
+.fd-ref-bal {
+    text-align: right; background: #eff6ff; font-weight: 500; font-size: .75rem; white-space: nowrap;
+}
+.fd-ref-total-row td { background: #bfdbfe !important; font-weight: 700; }
+
+/* 참고용: 사업별 수입표 (화면 전용, fd-noprint 안에 위치) */
+.fd-svc-income-wrap { background: #ffffff; border: 1px solid #e6e9f2; border-radius: 8px; padding: .5rem; }
+.fd-svc-income-scroll { overflow-x: auto; }
+.fd-svc-income-table {
+    width: 100%; border-collapse: collapse; font-size: .82rem; min-width: 520px;
+}
+.fd-svc-income-table th, .fd-svc-income-table td {
+    border: 1px solid #e6e9f2; padding: .28rem .45rem; vertical-align: middle;
+}
+.fd-svc-income-table th { background: none; font-weight: 700; text-align: left; }
+.fd-svc-income-table td.text-right { text-align: right; }
+
+
+/* ── 미리보기 컨테이너 ── */
+#foundationPreview {
+    background: #dde3ea;
+    padding: 2.5rem 1.5rem;
+    border: 1px solid #c8cdd4;
+    border-radius: 12px;
+    margin-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    overflow: visible;  /* scale은 scaler에 적용되므로 container는 visible */
+}
+/* 스케일 래퍼 – JS에서 transform:scale() 적용 */
+#fd-preview-scaler {
+    transform-origin: top center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.8rem;
+}
+#fd-preview-scaler .fd-page-wrap:last-child { margin-bottom: 0; }
+#foundationPages {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    width: 100%;
+}
+
+/* ── A4 페이지 래퍼 (가로) ── */
+.fd-page-wrap {
+    width: 29.7cm;             /* 실제 A4 가로 고정 너비 */
+    height: 21cm;              /* 실제 A4 가로 고정 높이 */
+    background: #fff;
+    box-shadow: 0 4px 18px rgba(0,0,0,.18);
+    border-radius: 2px;
+    margin-bottom: 2.8rem;
+    box-sizing: border-box;
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.fd-page-wrap:last-child { margin-bottom: 0; }
+
+/* ── 1페이지: 표지 ── */
+.fd-cover-page {
+    width: 100%;
+    height: 100%;
+    padding: 1.8cm 2cm 1.5cm;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: '맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+}
+.fd-cover-title {
+    font-size: 28pt;
+    font-weight: 700;
+    letter-spacing: .28em;
+    text-align: center;
+    color: #000;
+    margin-top: .5cm;
+    margin-bottom: 2.5cm;
+}
+.fd-cover-contents {
+    align-self: flex-start;
+    margin-bottom: 2cm;
+    margin-left: 4.98cm;
+}
+.fd-cover-item {
+    font-size: 13pt;
+    color: #000;
+    margin-bottom: .15cm;
+    letter-spacing: .03em;
+}
+.fd-cover-approval {
+    margin-top: 0;
+}
+.fd-approval-table {
+    border-collapse: collapse;
+    font-size: 14pt;
+    font-family: '맑은 고딕', 'Malgun Gothic', sans-serif;
+}
+.fd-approval-table td {
+    border: 1px solid #000;
+    padding: 0 .45cm;
+    text-align: center;
+    vertical-align: middle;
+    font-family: '맑은 고딕', 'Malgun Gothic', sans-serif;
+    font-size: 14pt;
+}
+.fd-app-label {
+    font-weight: 600;
+    color: #000;
+    white-space: nowrap;
+}
+.fd-app-gap {
+    border: none !important;
+    background: transparent;
+    padding: 0 !important;
+    width: 0.48cm;
+    min-width: 0.48cm;
+    max-width: 0.48cm;
+}
+.fd-app-kyungyu {
+    width: 6.61cm;
+    min-width: 6.61cm;
+    height: 1.51cm;
+}
+.fd-app-gyungyu-box {
+    width: 6.61cm;
+    min-width: 6.61cm;
+    height: 1.51cm;
+}
+.fd-app-jae {
+    width: 2.04cm;
+    min-width: 2.04cm;
+    line-height: 1.6;
+}
+.fd-app-hoejang {
+    width: 6.61cm;
+    min-width: 6.61cm;
+    height: 1.51cm;
+}
+.fd-app-box {
+    height: 1.51cm;
+    min-width: 6.61cm;
+}
+.fd-cover-org {
+    font-size: 20pt;
+    font-weight: 700;
+    letter-spacing: .2em;
+    color: #000;
+    margin-top: 2cm;
+    text-align: center;
+}
+
+/* ── 2·3페이지: 내용 ── */
+.fd-content-page {
+    width: 100%;
+    padding: 1.5cm 1.5cm 1cm;
+    box-sizing: border-box;
+    font-family: '맑은 고딕', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    font-size: 16px;
+    color: #000;
+    line-height: 1.5;
+}
+.fd-page-section-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: #000;
+    margin-bottom: .8rem;
+    padding: .35rem 0;
+}
+.fd-sub-label {
+    font-size: 16px;
+    font-weight: 700;
+    color: #000;
+    margin: .6rem 0 .35rem;
+}
+
+/* ── 업무결과 인쇄 테이블 ── */
+.fd-act-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .78rem;
+}
+.fd-act-print-table th {
+    background: none;
+    color: #000;
+    padding: .2rem .35rem;
+    text-align: center;
+    border: 1px solid #000;
+    font-weight: 600;
+}
+.fd-act-print-table td {
+    border: 1px solid #000;
+    padding: .15rem .35rem;
+    vertical-align: top;
+    line-height: 1.4;
+}
+.fd-act-print-table .fd-act-num {
+    text-align: center;
+    font-weight: 700;
+    vertical-align: middle;
+    background: none;
+}
+.fd-act-print-table tbody tr:nth-child(odd) { background: none; }
+.fd-act-print-table tbody tr:nth-child(even) { background: none; }
+
+/* ── 자금현황 인쇄 테이블 ── */
+.fd-fin-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+}
+.fd-fin-print-table th {
+    background: none;
+    color: #000;
+    padding: .2rem .3rem;
+    text-align: center;
+    border: 1px solid #000;
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.fd-fin-print-table td {
+    border: 1px solid #000;
+    padding: .37rem .35rem;
+    vertical-align: middle;
+}
+.fd-fin-print-table tbody tr:nth-child(odd):not(.fd-fin-subtotal) { background: none; }
+.fd-fin-label { font-size: 16px; font-weight: 500; white-space: nowrap; }
+.fd-fin-note-cell { font-size: .7rem; color: #000; word-break: break-all; white-space: pre-wrap; }
+.fd-fin-subtotal td {
+    background: none !important;
+    color: #000 !important;
+    font-weight: 700;
+    text-align: center;
+    border-top: 2px solid #000;
+    border-bottom: 2px solid #000;
+}
+
+/* ── 어르신 현황 인쇄 테이블 ── */
+.fd-elder-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+}
+.fd-elder-print-table th {
+    background: none;
+    color: #000;
+    padding: .2rem .8rem;
+    text-align: center;
+    border: 1px solid #000;
+    font-weight: 600;
+}
+.fd-elder-print-table td {
+    border: 1px solid #000;
+    padding: .15rem .8rem;
+    vertical-align: middle;
+}
+.fd-elder-print-table tbody tr:nth-child(odd) { background: none; }
+
+/* ══════════════════════════════════════════
+   각종 양식 작성 스타일
+══════════════════════════════════════════ */
+
+/* 사업 선택 버튼 */
+.gianser-svc-btns {
+    display: flex;
+    gap: .8rem;
+    flex-wrap: wrap;
+}
+.gianser-svc-btn {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .5rem 1.2rem;
+    border: 2px solid var(--gray-300);
+    border-radius: 8px;
+    background: #fff;
+    font-size: .88rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .15s;
+}
+.gianser-svc-btn.active {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    color: var(--primary);
+}
+.gianser-svc-btn:hover:not(.active) {
+    border-color: var(--gray-400);
+    background: var(--gray-50);
+}
+
+/* 목적별 빠른 작성 */
+.gianser-purpose-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: .5rem;
+}
+@media (max-width: 768px) {
+    .gianser-purpose-grid { grid-template-columns: repeat(3, 1fr); }
+}
+.gianser-purpose-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .3rem;
+    padding: .7rem .4rem;
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+    background: #fff;
+    font-size: .78rem;
+    cursor: pointer;
+    transition: all .15s;
+}
+.gianser-purpose-btn:hover {
+    border-color: var(--primary);
+    background: var(--primary-light);
+}
+.gianser-purpose-btn i { font-size: 1.25rem; }
+.gianser-sub-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    padding: .6rem;
+    background: #f8fafc;
+    border-radius: 8px;
+    border: 1px solid var(--gray-200);
+}
+.gianser-sub-item-btn {
+    padding: .3rem .9rem;
+    border: 1px solid var(--gray-300);
+    border-radius: 100px;
+    background: #fff;
+    font-size: .8rem;
+    cursor: pointer;
+    transition: all .15s;
+}
+.gianser-sub-item-btn:hover {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+}
+
+/* 첨부사진 영역 */
+.gianser-photo-label {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .5rem 1.2rem;
+    border: 2px dashed var(--gray-300);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: .85rem;
+    color: var(--gray-600);
+    transition: all .15s;
+    margin-bottom: .5rem;
+}
+.gianser-photo-label:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--primary-light);
+}
+.gianser-photo-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+}
+.gianser-photo-thumb {
+    position: relative;
+    width: 110px;
+    height: 88px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid var(--gray-200);
+}
+.gianser-photo-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.gianser-photo-thumb .del-photo {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 18px;
+    height: 18px;
+    background: rgba(220,38,38,.9);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    font-size: .65rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+/* ── 양식 문서 출력 레이아웃 ── */
+.gianser-doc {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 10pt;
+    color: #000;
+    padding: 40px 1.8cm 2cm 1.8cm;
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+.gianser-doc-title {
+    font-size: 2.2rem;
+    font-weight: 700;
+    letter-spacing: .55em;
+    text-align: center;
+    margin: 0 0 1.8rem;
+    text-indent: .55em; /* letter-spacing 보정 */
+}
+.gianser-doc-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 1.2rem;
+    gap: 1rem;
+}
+.gianser-doc-subtitle {
+    font-size: 9.5pt;
+    color: #333;
+    padding-top: .4rem;
+    flex: 1;
+}
+/* 결재 테이블 */
+.gianser-approval-table {
+    border-collapse: collapse;
+    flex-shrink: 0;
+}
+.gianser-approval-table th,
+.gianser-approval-table td {
+    border: 1px solid #555;
+    text-align: center;
+    font-size: 8.5pt;
+    padding: 3px 4px;
+    vertical-align: middle;
+}
+.gianser-approval-table th {
+    font-weight: 600;
+    background: #f0f0f0;
+    width: 54px;
+}
+.gianser-approval-lbl {
+    writing-mode: vertical-rl;
+    font-weight: 700;
+    text-align: center;
+    font-size: 8.5pt;
+    letter-spacing: .2em;
+    width: 22px;
+    height: 48px;
+    padding: 4px 3px;
+}
+.gianser-approval-sign {
+    width: 65px;
+    height: 58px;
+}
+/* 양식 정보 테이블 */
+.gianser-info-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.gianser-info-table td {
+    border: 1px solid #555;
+    padding: .5rem .7rem;
+    vertical-align: middle;
+}
+.gianser-lbl {
+    font-weight: 700;
+    text-align: center;
+    background: #e8e8e8;
+    width: 90px;
+    letter-spacing: .1em;
+    white-space: nowrap;
+    font-size: 9pt;
+}
+.gianser-sub-lbl {
+    font-weight: 600;
+    text-align: center;
+    background: #f0f0f0;
+    width: 40px;
+    font-size: 8.5pt;
+    white-space: nowrap;
+}
+.gianser-sub-val {
+    min-width: 120px;
+    font-size: 9.5pt;
+}
+.gianser-body-cell {
+    min-height: 140px;
+    vertical-align: top;
+    line-height: 1.8;
+    padding: .8rem .7rem;
+    font-size: 9.5pt;
+    white-space: pre-wrap;
+}
+.gianser-photo-cell {
+    padding: .6rem .7rem;
+}
+.gianser-print-photos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+}
+.gianser-print-photos img {
+    max-width: 220px;
+    max-height: 170px;
+    object-fit: contain;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+.gianser-doc-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    margin-top: 1.4rem;
+    padding-top: .8rem;
+    border-top: 1px solid #d1d5db;
+}
+.gianser-footer-logo {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+}
+.gianser-footer-name {
+    font-size: 14pt;
+    font-weight: 700;
+    color: #374151;
+    letter-spacing: .04em;
+}
+
+/* ─── 위임장 입력 폼 스타일 ─── */
+.wij-section-label {
+    font-size: .82rem;
+    font-weight: 700;
+    color: var(--gray-600);
+    margin-bottom: .35rem;
+    padding-bottom: .2rem;
+    border-bottom: 1px solid var(--gray-200);
+}
+.wij-row {
+    display: flex;
+    gap: .6rem;
+    margin-bottom: .45rem;
+    flex-wrap: wrap;
+}
+.wij-field {
+    display: flex;
+    flex-direction: column;
+    gap: .18rem;
+    flex: 1;
+    min-width: 150px;
+}
+.wij-field-full { flex: 1 0 100%; }
+.wij-field label { font-size: .78rem; color: var(--gray-600); }
+
+/* ─── 위임장 미리보기 문서 스타일 ─── */
+.wij-doc {
+    font-family: 'Noto Serif KR', 'Noto Sans KR', serif;
+}
+.wij-byeolji {
+    font-size: 8.5pt;
+    color: #555;
+    margin-bottom: .5rem;
+}
+.wij-byeolji > span {
+    color: #1d4ed8;
+}
+.wij-main-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 2px solid #333;
+}
+.wij-main-table td {
+    border: 1px solid #555;
+    padding: .42rem .6rem;
+    font-size: 9.5pt;
+    vertical-align: middle;
+}
+.wij-title-cell {
+    text-align: center;
+    font-size: 22pt;
+    font-weight: 700;
+    letter-spacing: 1.2em;
+    padding: 1rem .6rem !important;
+    border-bottom: 1px solid #555;
+}
+.wij-group-lbl {
+    text-align: center;
+    font-weight: 700;
+    background: #f5f5f5;
+    width: 70px;
+    line-height: 1.9;
+    white-space: nowrap;
+}
+.wij-lbl {
+    text-align: center;
+    background: #fafafa;
+    width: 80px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.wij-val { min-width: 120px; }
+.wij-content-cell {
+    padding: .8rem 1.2rem !important;
+    background: #fefefe;
+    border-top: 2px solid #333 !important;
+    border-bottom: 2px solid #333 !important;
+}
+.wij-content-intro {
+    margin-bottom: .5rem;
+    font-size: 9.5pt;
+}
+.wij-content-line {
+    margin-left: 1rem;
+    font-size: 10pt;
+    font-weight: 600;
+    line-height: 1.8;
+}
+.wij-content-tail {
+    margin-top: .5rem;
+    font-size: 9.5pt;
+}
+.wij-sign-cell {
+    text-align: center;
+    padding: 1.2rem .6rem !important;
+    border-top: 2px solid #333 !important;
+}
+.wij-sign-date {
+    font-size: 11pt;
+    letter-spacing: .3em;
+    margin-bottom: .6rem;
+}
+.wij-sign-name {
+    font-size: 11pt;
+}
+.wij-note-cell {
+    background: #fafafa;
+    padding: .5rem .8rem !important;
+    font-size: 8.5pt;
+    color: #444;
+    line-height: 1.8;
+}
+.wij-check-on  { font-weight: 700; }
+.wij-check-off { color: #aaa; }
+
+@media print {
+    .wij-byeolji { font-size: 8pt; color: #000; }
+    .wij-main-table td { border-color: #000; }
+    .wij-main-table { border-color: #000; }
+}
+
+/* ── 모달 공통 (재단보고 저장 목록 등) ────────────────── */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.48);
+    z-index: 2000;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 4rem 1rem 2rem;
+    overflow-y: auto;
+}
+.modal-box {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 20px 40px rgba(0,0,0,.22);
+    width: 100%;
+    max-width: 560px;
+    overflow: hidden;
+}
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.4rem;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+}
+.modal-header h2 {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #1e293b;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 1.4rem;
+    cursor: pointer;
+    color: #6b7280;
+    line-height: 1;
+    padding: .2rem .5rem;
+    border-radius: 6px;
+}
+.modal-close:hover { background: #f1f5f9; color: #374151; }
+
+/* ── tmgr 저장 목록 아이템 ─────────────────────────────── */
+.tmgr-list {
+    max-height: 420px;
+    overflow-y: auto;
+    padding: .6rem .8rem;
+}
+.tmgr-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .8rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: .7rem 1rem;
+    margin-bottom: .55rem;
+}
+.tmgr-item:last-child { margin-bottom: 0; }
+.tmgr-meta {
+    display: flex;
+    flex-direction: column;
+    gap: .18rem;
+    min-width: 0;
+}
+.tmgr-date {
+    font-size: .76rem;
+    color: #6b7280;
+}
+.tmgr-title {
+    font-size: .92rem;
+    font-weight: 700;
+    color: #1e293b;
+}
+.tmgr-btns {
+    display: flex;
+    gap: .4rem;
+    flex-shrink: 0;
+}
+.tmgr-empty {
+    text-align: center;
+    color: #9ca3af;
+    padding: 2rem 0;
+    font-size: .9rem;
+}
+
+/* ── 재단보고: 화면 전용 말풍선 메모 스타일 (드래그/리사이즈/편집) ── */
+.fd-notes-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none; /* 기본은 클릭 투과, 개별 버블은 pointer-events:auto */
+}
+.fd-notes-layer .note-bubble {
+    position: absolute;
+    pointer-events: auto;
+    background: #fff8dc;
+    border: 1px solid #f59e0b;
+    padding: .36rem .45rem;
+    border-radius: 8px;
+    min-width: 120px;
+    min-height: 40px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+    font-size: .82rem;
+    overflow: hidden;
+    z-index: 99990;
+}
+.fd-notes-layer .note-body { white-space: pre-wrap; word-break: break-word; max-height: 12rem; overflow: auto; }
+.note-controls { position: absolute; top: 4px; right: 6px; display: flex; gap: 4px; }
+.note-edit-btn, .note-delete-btn { background: transparent; border: none; cursor: pointer; padding: 2px 6px; border-radius: 4px; font-size: .82rem; line-height: 1; }
+.note-delete-btn { color: #b91c1c; }
+.note-resize-handle { position: absolute; right: 6px; bottom: 6px; width: 12px; height: 12px; background: #f59e0b; border-radius: 2px; cursor: nwse-resize; opacity: 0.95; }
+.note-bubble.dragging { opacity: 0.95; transform: none; cursor: grabbing; box-shadow: 0 14px 34px rgba(0,0,0,0.28); }
+.note-bubble.resizing { opacity: 0.98; }
+
+.fd-note-editor {
+    position: absolute;
+    z-index: 100000;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    padding: .5rem;
+    border-radius: 8px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.18);
+    min-width: 220px;
+    max-width: 420px;
+    pointer-events: auto;
+}
+.fd-note-editor-ta { width: 100%; min-height: 72px; border: 1px solid #e2e8f0; padding: .35rem .45rem; border-radius: 6px; font-size: .9rem; box-sizing: border-box; }
+.fd-note-editor .fd-note-editor-actions { display:flex; justify-content:flex-end; gap:.4rem; margin-top:.4rem; }
+.fd-note-inline-editor { position: absolute; left: 8px; top: 8px; right: 8px; bottom: 8px; background: rgba(255,255,255,0.98); padding: .3rem; z-index: 100001; border-radius: 6px; pointer-events: auto; }
+
+body.fd-notes-hidden .fd-notes-layer { display: none !important; }
+
+/* 인쇄 시: 메모를 포함시키려면 body에 fd-print-notes 클래스를 추가 */
+@media print {
+    body.fd-print-notes .fd-notes-layer { display: block !important; pointer-events: none !important; }
+    body.fd-print-notes .fd-notes-layer .note-bubble {
+        page-break-inside: avoid;
+        box-shadow: none !important;
+        border: 1px solid #000 !important;
+        background: #fffbe6 !important;
+        color: #000 !important;
+        overflow: visible !important;
+        height: auto !important;
+        min-height: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    body.fd-print-notes .fd-notes-layer .note-body {
+        max-height: none !important;
+        overflow: visible !important;
+        white-space: pre-wrap !important;
+    }
+    body.fd-print-notes .fd-notes-layer .note-controls,
+    body.fd-print-notes .fd-notes-layer .note-resize-handle,
+    body.fd-print-notes .fd-notes-layer .fd-note-inline-editor,
+    body.fd-print-notes .fd-notes-layer .fd-note-editor { display: none !important; }
+    body.fd-print-notes .note-toggle-btn { display: none !important; }
+}
+
+/* ══════════════════════════════════════════════
+   물품구매 전용 입력 폼 스타일
+   ══════════════════════════════════════════════ */
+
+/* 섹션 번호 */
+.pur-num {
+    display: inline-block;
+    width: 1.4rem;
+    height: 1.4rem;
+    line-height: 1.4rem;
+    text-align: center;
+    background: #b45309;
+    color: #fff;
+    border-radius: 50%;
+    font-size: .78rem;
+    font-weight: 700;
+    margin-right: .4rem;
+}
+
+/* 섹션 레이블 */
+.pur-label {
+    display: block;
+    font-weight: 600;
+    font-size: .9rem;
+    color: #374151;
+    margin-bottom: .5rem;
+}
+.pur-hint {
+    font-size: .76rem;
+    color: #9ca3af;
+    font-weight: 400;
+    margin-left: .4rem;
+}
+
+/* 구매사유/구매내역 블록 구분선 */
+.pur-subsection + .pur-subsection {
+    border-top: 1px dashed #e2e8f0;
+    padding-top: 1rem;
+}
+
+/* 구매 내역 테이블 스크롤 래퍼 */
+.pur-table-scroll {
+    overflow-x: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+/* 입력 테이블 */
+.pur-input-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .86rem;
+    min-width: 540px;
+}
+.pur-input-table thead th {
+    background: #f8f6f2;
+    color: #78350f;
+    font-weight: 600;
+    padding: .45rem .6rem;
+    text-align: center;
+    border-bottom: 2px solid #e2c78f;
+    white-space: nowrap;
+}
+.pur-input-table tbody tr:nth-child(even) { background: #fafafa; }
+.pur-input-table tbody td {
+    padding: .3rem .4rem;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+.pur-input-table tfoot td {
+    padding: .45rem .6rem;
+    border-top: 2px solid #e2c78f;
+    background: #fffbf5;
+}
+.pur-total-lbl {
+    text-align: right;
+    font-weight: 700;
+    font-size: .87rem;
+    color: #374151;
+}
+.pur-total-amt {
+    text-align: right;
+    font-weight: 700;
+    color: #b45309;
+}
+.pur-row-no {
+    color: #94a3b8;
+    font-size: .8rem;
+}
+.pur-row-total {
+    text-align: right;
+    font-weight: 600;
+    color: #374151;
+    padding: .3rem .5rem;
+}
+
+/* 셀 내 input */
+.pur-cell-input {
+    width: 100%;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: .3rem .45rem;
+    font-size: .85rem;
+    background: #fff;
+    color: #1e293b;
+    box-sizing: border-box;
+    transition: border-color .15s;
+}
+.pur-cell-input:focus {
+    border-color: #b45309;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(180,83,9,.12);
+}
+input[type="number"].pur-cell-input {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+input[type="number"].pur-cell-input::-webkit-inner-spin-button,
+input[type="number"].pur-cell-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+/* ══════════════════════════════════════════════
+   물품구매 미리보기(인쇄) 전용 스타일
+   ══════════════════════════════════════════════ */
+
+.gianser-body-purchase {
+    min-height: 0 !important;
+    padding-top: 0.1px !important;
+    padding-bottom: .5rem !important;
+    vertical-align: top !important;
+}
+.pur-preview-section {
+    margin-bottom: 0;
+    white-space: normal;
+}
+.pur-preview-label {
+    font-weight: 700;
+    font-size: 10pt;
+    color: #1e293b;
+    margin-bottom: .1rem;
+    padding-bottom: .1rem;
+    border-bottom: 1.5px solid #d1d5db;
+}
+.pur-preview-reason {
+    font-size: 9.5pt;
+    padding: .1rem .3rem;
+    line-height: 1.5;
+    color: #374151;
+    white-space: normal;
+}
+
+/* 미리보기 테이블 */
+.pur-preview-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+    margin-top: .25rem;
+}
+.pur-preview-table th {
+    background: #f3ede2;
+    color: #78350f;
+    font-weight: 700;
+    padding: .35rem .5rem;
+    text-align: center;
+    border: 1px solid #d1a858;
+    white-space: nowrap;
+}
+.pur-preview-table td {
+    padding: .3rem .5rem;
+    border: 1px solid #e5e7eb;
+    vertical-align: middle;
+}
+.pur-preview-table tfoot td {
+    border: 1px solid #d1a858;
+    background: #fffbf3;
+    padding: .35rem .5rem;
+}
+.pur-amt-cell {
+    color: #1e293b;
+    font-weight: 600;
+}
+.pur-total-lbl-p {
+    font-weight: 700;
+    font-size: 9.5pt;
+    color: #374151;
+}
+.pur-total-val-p {
+    font-weight: 700;
+    font-size: 9.5pt;
+    color: #b45309;
+}
+
+/* ════════════════════════════════════════════
+   양식 저장 이력 모달 (gh = Gianser History)
+════════════════════════════════════════════ */
+.gh-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.55);
+    z-index: 3000;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 3rem 1rem 2rem;
+    overflow-y: auto;
+}
+.gh-modal {
+    background: #fff;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 680px;
+    box-shadow: 0 8px 40px rgba(0,0,0,.22);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.gh-modal-header {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: 1.1rem 1.4rem;
+    background: #1e293b;
+    color: #fff;
+}
+.gh-modal-header h3 {
+    flex: 1;
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+.gh-close-btn {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: .2rem .4rem;
+    border-radius: 4px;
+    transition: color .15s;
+}
+.gh-close-btn:hover { color: #fff; }
+.gh-modal-body {
+    padding: 1.2rem 1.4rem 1.5rem;
+    overflow-y: auto;
+    max-height: 65vh;
+}
+
+/* 문서 목록 */
+.gh-doc-list { display: flex; flex-direction: column; gap: .7rem; }
+.gh-doc-item {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: .85rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    transition: box-shadow .15s;
+}
+.gh-doc-item:hover { box-shadow: 0 2px 10px rgba(0,0,0,.1); }
+.gh-doc-item.gh-current { border-color: #3b82f6; background: #eff6ff; }
+.gh-doc-info { flex: 1; cursor: pointer; }
+.gh-doc-title {
+    font-size: .92rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: .2rem;
+}
+.gh-doc-meta {
+    font-size: .76rem;
+    color: #64748b;
+}
+.gh-doc-actions { display: flex; gap: .4rem; flex-shrink: 0; }
+
+/* 버전 패널 */
+.gh-version-panel {}
+.gh-version-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding-bottom: .8rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+.gh-ver-doc-title {
+    font-size: .95rem;
+    font-weight: 700;
+    color: #1e293b;
+    flex: 1;
+}
+.gh-ver-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+}
+.gh-ver-item {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: .7rem .9rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    background: #fafafa;
+}
+.gh-ver-info { flex: 1; display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.gh-ver-badge {
+    display: inline-block;
+    background: #334155;
+    color: #fff;
+    font-size: .72rem;
+    font-weight: 700;
+    padding: .15rem .5rem;
+    border-radius: 20px;
+    letter-spacing: .03em;
+}
+.gh-ver-date { font-size: .8rem; color: #374151; }
+.gh-ver-by   { font-size: .78rem; color: #64748b; }
+.gh-ver-actions { display: flex; gap: .4rem; flex-shrink: 0; }
+
+/* 공통 상태 */
+.gh-empty, .gh-loading {
+    text-align: center;
+    color: #94a3b8;
+    padding: 2rem 0;
+    font-size: .9rem;
+}
+
+/* 사업계획서 서브섹션 수정자 표시 */
+.bp-edit-meta {
+    font-size: .72rem;
+    font-weight: 400;
+    color: #94a3b8;
+    margin-left: .75rem;
+    vertical-align: middle;
+}
+@media print {
+    .bp-no-print { display: none !important; }
+}
+
+/* 사업계획서 카드 접기/펼치기 */
+#bizplanSection .form-group-card > h3 {
+    cursor: pointer;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+#bizplanSection .form-group-card > h3 .bp-collapse-icon {
+    margin-left: auto;
+    color: #94a3b8;
+    font-size: .8rem;
+    transition: transform .2s;
+    flex-shrink: 0;
+}
+#bizplanSection .form-group-card.bp-collapsed > h3 .bp-collapse-icon {
+    transform: rotate(-90deg);
+}
+#bizplanSection .form-group-card.bp-collapsed > *:not(h3) {
+    display: none !important;
+}
+#bizplanSection .form-group-card > h3:hover .bp-collapse-icon {
+    color: #2563eb;
+}
+
+/* 프로그램 예산 textarea */
+.bp-budget-textarea {
+    resize: vertical;
+    min-height: 2.4rem;
+    font-size: .8rem;
+    line-height: 1.5;
+}
+
+/* 사업계획서 여백 최소화 */
+#bizplanSection.step-section,
+#gianserSection.step-section,
+#settlementSection.step-section,
+#budgetSection.step-section,
+#supplementarySection.step-section,
+#specialSection.step-section,
+#fdSection.step-section {
+    padding: 1.2rem;
+    margin-bottom: 1rem;
+}
+#bizplanSection .step-header {
+    margin-bottom: .8rem;
+    padding-bottom: .6rem;
+}
+#bizplanSection .form-group-card {
+    padding: 1rem;
+    margin-bottom: .7rem;
+}
+#bizplanSection .form-group-card h3 {
+    margin-bottom: .6rem;
+}
+#bizplanSection .form-group {
+    margin-bottom: .6rem;
+}
+#bizplanSection .form-group label {
+    margin-bottom: .2rem;
+    font-size: .8rem;
+}
+#bizplanSection .form-row {
+    gap: .7rem;
+}
+#bizplanSection .bp-subsection {
+    margin-top: .6rem;
+    padding-top: .5rem;
+}
+#bizplanSection .bp-sub-title {
+    margin: 0 0 .4rem;
+}
+
+/* 연도 탭 */
+.bph-year-tabs {
+    display: flex;
+    gap: .4rem;
+    margin-bottom: 1rem;
+    border-bottom: 2px solid #e2e8f0;
+    padding-bottom: .5rem;
+}
+.bph-year-tab {
+    padding: .35rem .9rem;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 20px;
+    background: #fff;
+    color: #475569;
+    font-size: .82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+    font-family: inherit;
+}
+.bph-year-tab:hover { border-color: #2563eb; color: #2563eb; }
+.bph-year-tab.active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+}
+.bph-year-docs { display: flex; flex-direction: column; gap: .7rem; }
+
+/* 저장 토스트 */
+.gh-save-toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    background: #1e293b;
+    color: #fff;
+    padding: .7rem 1.3rem;
+    border-radius: 8px;
+    font-size: .88rem;
+    box-shadow: 0 4px 16px rgba(0,0,0,.22);
+    z-index: 9999;
+    animation: ghFadeIn .2s ease;
+}
+.gh-save-toast.gh-toast-error { background: #dc2626; }
+@keyframes ghFadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 버튼 확장 */
+.btn-info {
+    background: #0ea5e9;
+    color: #fff;
+    border: none;
+}
+.btn-info:hover { background: #0284c7; }
+
+/* ─────────────────────────────────────────
+   사업계획서 전용 스타일 (.bp-*)
+───────────────────────────────────────── */
+.bp-subsection {
+    margin-top: 1rem;
+    padding-top: .8rem;
+    border-top: 1px dashed #e2e8f0;
+}
+.bp-subsection:first-child {
+    border-top: none;
+    padding-top: 0;
+    margin-top: .4rem;
+}
+.bp-sub-title {
+    font-size: .92rem;
+    font-weight: 700;
+    color: #1e4d8c;
+    margin: 0 0 .6rem;
+    padding-left: .5rem;
+    border-left: 3px solid #1e4d8c;
+}
+
+/* 입력 테이블 */
+.bp-table-wrap { overflow-x: auto; }
+.bp-input-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .82rem;
+}
+
+/* ── 조직도 ── */
+.bp-orgchart-toolbar {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    margin-bottom: .75rem;
+    flex-wrap: wrap;
+}
+.bp-oc-mode-label { font-size: .78rem; color: #6b7280; font-weight: 500; }
+.bp-oc-mode-btn {
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #6b7280;
+    padding: .3rem .7rem;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: .78rem;
+    transition: all .15s;
+}
+.bp-oc-mode-btn.active {
+    background: #1e4d8c;
+    color: #fff;
+    border-color: #1e4d8c;
+}
+.bp-oc-mode-btn:hover:not(.active) { background: #f3f4f6; }
+.bp-oc-sep { width: 1px; height: 20px; background: #d1d5db; margin: 0 .3rem; }
+
+/* ── React Flow 컨테이너 ── */
+.bp-orgchart-reactflow {
+    flex: 1;
+    min-width: 0;
+    height: 550px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fafbfc;
+}
+.bp-orgchart-reactflow .react-flow__node {
+    cursor: pointer;
+}
+.bp-orgchart-reactflow .react-flow__node:hover {
+    box-shadow: 0 2px 8px rgba(30,77,140,.15);
+}
+
+.bp-orgchart-wrap {
+    display: flex;
+    gap: 1.5rem;
+    align-items: flex-start;
+}
+.bp-orgchart-input {
+    flex: 0 0 300px;
+    min-width: 260px;
+    max-width: 320px;
+}
+.bp-orgchart-preview {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: visible;
+    padding: .5rem;
+}
+.bp-orgchart-preview .bp-oc-tree {
+    transform-origin: top left;
+}
+
+/* ── 시각적 조직도 편집기 ── */
+.bp-orgchart-visual {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+    padding: 1rem;
+    background: #fafbfc;
+    border: 1px dashed #d1d5db;
+    border-radius: 8px;
+}
+.bp-voc-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    padding: 2rem;
+    color: #9ca3af;
+    font-size: .85rem;
+    cursor: pointer;
+    border: 2px dashed #e5e7eb;
+    border-radius: 8px;
+    transition: all .15s;
+}
+.bp-voc-empty:hover { border-color: #1e4d8c; color: #1e4d8c; background: #eff6ff; }
+
+/* ── 피라미드 트리 레이아웃 ── */
+.bp-voc-tree {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    position: relative;
+}
+/* 하위 트리는 가로 방향 (피라미드) */
+.bp-voc-node-li > .bp-voc-tree {
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-start;
+    gap: .5rem;
+    padding-top: 20px;
+    flex-wrap: wrap;
+    position: relative;
+}
+/* ── 편집기 트리 연결선 ── */
+/* 하위 트리 위쪽 가로 연결선 */
+.bp-voc-node-li > .bp-voc-tree {
+    padding-top: 14px;
+}
+.bp-voc-node-li > .bp-voc-tree::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: 2px solid #1e4d8c;
+}
+
+.bp-voc-node-li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    padding: 0 .2rem;
+    max-width: 100%;
+    min-width: 0;
+}
+/* 하위 트리 내 각 노드 위쪽 세로 연결선 */
+.bp-voc-node-li > .bp-voc-tree > .bp-voc-node-li::before {
+    content: '';
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    width: 0;
+    height: 14px;
+    border-left: 2px solid #1e4d8c;
+}
+/* ─ 부모 연결선: 노드 wrap 아래로 ─ */
+.bp-voc-node-li > .bp-voc-node-wrap::after {
+    content: '';
+    display: block;
+    width: 0;
+    height: 14px;
+    margin: 0 auto;
+    border-left: 2px solid #1e4d8c;
+}
+/* 자식 없는 노드는 부모 연결선 숨김 */
+.bp-voc-node-li:not(:has(> .bp-voc-tree)) > .bp-voc-node-wrap::after {
+    display: none;
+}
+/* 최상위 루트는 밑으로 내려가는 연결선 더 굵게 */
+.bp-voc-tree > .bp-voc-node-li > .bp-voc-node-wrap::after {
+    border-left-width: 2.5px;
+    height: 16px;
+}
+
+/* 노드 래퍼 카드 (미리보기 .bp-oc-node-box 와 동일한 외관) */
+.bp-voc-node-wrap {
+    display: flex;
+    align-items: center;
+    gap: .2rem;
+    padding: .25rem .5rem;
+    background: #fff;
+    border: 1.5px solid #1e4d8c;
+    border-radius: 6px;
+    transition: border-color .15s, box-shadow .15s;
+    position: relative;
+    z-index: 1;
+    white-space: nowrap;
+}
+/* 최상위 루트 노드 강조 (미리보기 bp-oc-root 와 동일) */
+.bp-voc-tree > .bp-voc-node-li > .bp-voc-node-wrap {
+    background: #1e4d8c;
+    border-color: #1e4d8c;
+}
+.bp-voc-tree > .bp-voc-node-li > .bp-voc-node-wrap .bp-voc-main-input {
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 700;
+}
+.bp-voc-tree > .bp-voc-node-li > .bp-voc-node-wrap .bp-voc-sub-input {
+    color: rgba(255,255,255,.7);
+}
+.bp-voc-tree > .bp-voc-node-li > .bp-voc-node-wrap .bp-voc-main-input:focus {
+    background: rgba(255,255,255,.15);
+}
+.bp-voc-tree > .bp-voc-node-li > .bp-voc-node-wrap .bp-voc-sub-input:focus {
+    background: rgba(255,255,255,.1);
+}
+.bp-voc-tree > .bp-voc-node-li > .bp-voc-node-wrap .bp-voc-btn {
+    opacity: .8;
+}
+
+.bp-voc-node-wrap:hover {
+    box-shadow: 0 2px 8px rgba(30,77,140,.12);
+}
+.bp-voc-node-wrap:focus-within {
+    box-shadow: 0 0 0 3px rgba(30,77,140,.15);
+}
+
+.bp-voc-node-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    align-items: center;
+}
+.bp-voc-main-input {
+    border: none;
+    outline: none;
+    font-size: .72rem;
+    font-weight: 600;
+    color: #1e4d8c;
+    background: transparent;
+    min-width: 55px;
+    max-width: 120px;
+    padding: 0 .1rem;
+    border-radius: 3px;
+    transition: background .15s;
+    text-align: center;
+}
+.bp-voc-main-input:focus { background: #eff6ff; }
+.bp-voc-main-input::placeholder { color: #cbd5e1; font-weight: 400; font-size: .62rem; }
+.bp-voc-sub-input {
+    border: none;
+    outline: none;
+    font-size: .68rem;
+    color: #6b7280;
+    font-weight: 400;
+    background: transparent;
+    min-width: 55px;
+    max-width: 120px;
+    padding: 0 .1rem;
+    border-radius: 3px;
+    transition: background .15s;
+    text-align: center;
+}
+.bp-voc-sub-input:focus { background: #fefce8; }
+.bp-voc-sub-input::placeholder { color: #d1d5db; font-size: .58rem; }
+
+.bp-voc-actions {
+    display: flex;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity .15s;
+    align-self: center;
+    flex-shrink: 0;
+}
+.bp-voc-node-wrap:hover .bp-voc-actions,
+.bp-voc-node-wrap:focus-within .bp-voc-actions { opacity: 1; }
+
+.bp-voc-btn {
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .65rem;
+    transition: all .12s;
+    flex-shrink: 0;
+}
+.bp-voc-btn i { font-size: .65rem; }
+.bp-voc-btn-add { background: #dcfce7; color: #16a34a; }
+.bp-voc-btn-add:hover { background: #16a34a; color: #fff; }
+.bp-voc-btn-sib { background: #dbeafe; color: #2563eb; }
+.bp-voc-btn-sib:hover { background: #2563eb; color: #fff; }
+.bp-voc-btn-del { background: #fee2e2; color: #dc2626; }
+.bp-voc-btn-del:hover { background: #dc2626; color: #fff; }
+.bp-voc-btn-side { background: #fef3c7; color: #d97706; }
+.bp-voc-btn-side:hover { background: #d97706; color: #fff; }
+.bp-voc-btn-side.active { background: #d97706; color: #fff; }
+
+/* ── 사이드 노드 (우측 고정) ── */
+.bp-voc-node-li.bp-voc-side {
+    order: 999;                    /* 항상 오른쪽 끝으로 */
+    margin-left: 1.5rem;
+}
+.bp-voc-side-wrap {
+    border-style: dashed !important;
+    border-color: #d97706 !important;
+    background: #fffbeb !important;
+}
+.bp-voc-side-wrap .bp-voc-main-input { color: #92400e; }
+.bp-voc-side-wrap .bp-voc-sub-input { color: #a16207; }
+.bp-voc-side-wrap:hover { border-color: #d97706 !important; box-shadow: 0 2px 8px rgba(217,119,6,.15); }
+.bp-voc-side-wrap:focus-within { border-color: #d97706 !important; box-shadow: 0 0 0 3px rgba(217,119,6,.15); }
+
+/* 사이드 노드 연결선: 점선 */
+.bp-voc-node-li.bp-voc-side > .bp-voc-tree > .bp-voc-node-li::before {
+    border-left-style: dashed;
+    border-left-color: #d97706;
+}
+.bp-voc-node-li.bp-voc-side > .bp-voc-tree::before {
+    border-top-style: dashed;
+    border-top-color: #d97706;
+}
+.bp-voc-node-li.bp-voc-side > .bp-voc-node-wrap::after {
+    border-left-style: dashed;
+    border-left-color: #d97706;
+}
+/* 사이드 노드가 자식일 때의 세로 연결선 */
+.bp-voc-node-li > .bp-voc-tree > .bp-voc-node-li.bp-voc-side::before {
+    border-left-style: dashed;
+    border-left-color: #d97706;
+}
+
+/* 드래그 핸들 */
+.bp-voc-drag-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    cursor: grab;
+    color: #cbd5e1;
+    font-size: .65rem;
+    flex-shrink: 0;
+    transition: color .12s;
+    user-select: none;
+    align-self: stretch;
+}
+.bp-voc-drag-handle:active { cursor: grabbing; }
+.bp-voc-node-wrap:hover .bp-voc-drag-handle { color: #1e4d8c; }
+
+/* 최상위 루트 노드의 드래그 핸들 */
+.bp-voc-tree > .bp-voc-node-li > .bp-voc-node-wrap .bp-voc-drag-handle {
+    color: rgba(255,255,255,.45);
+}
+.bp-voc-tree > .bp-voc-node-li > .bp-voc-node-wrap:hover .bp-voc-drag-handle {
+    color: rgba(255,255,255,.9);
+}
+
+/* 드래그 상태 */
+.bp-voc-node-li.bp-voc-dragging {
+    opacity: 0.4;
+}
+.bp-voc-node-li.bp-voc-dragover > .bp-voc-node-wrap {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59,130,246,.25);
+    background: #eff6ff;
+}
+.bp-voc-node-li.bp-voc-dragover > .bp-voc-node-wrap::after {
+    content: '';
+    position: absolute;
+    left: -3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 60%;
+    background: #3b82f6;
+    border-radius: 2px;
+}
+
+/* 조직도 트리 노드 */
+.bp-oc-tree {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    font-size: .75rem;
+}
+.bp-oc-level {
+    display: flex;
+    justify-content: flex-start;
+    align-items: flex-start;
+    gap: 0;
+    position: relative;
+}
+.bp-oc-node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    padding: 0 .2rem;
+    max-width: 100%;
+    min-width: 0;
+}
+.bp-oc-node-box {
+    background: #fff;
+    border: 1.5px solid #1e4d8c;
+    border-radius: 6px;
+    padding: .25rem .5rem;
+    font-size: .72rem;
+    font-weight: 600;
+    color: #1e4d8c;
+    text-align: center;
+    white-space: nowrap;
+    min-width: 55px;
+    max-width: 100%;
+}
+.bp-oc-node-box.bp-oc-root {
+    background: #1e4d8c;
+    color: #fff;
+    font-size: .85rem;
+    padding: .45rem 1rem;
+}
+.bp-oc-node-sub {
+    font-size: .68rem;
+    color: #6b7280;
+    font-weight: 400;
+    margin-top: 1px;
+}
+
+/* ── 트리 연결선 (pseudo-element 기반) ── */
+.bp-oc-children {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: .4rem;
+    position: relative;
+    padding-top: 12px;
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+}
+/* ─ 가로 연결선: 자식들 위쪽을 가로지르는 선 ─ */
+.bp-oc-children::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: 2px solid #1e4d8c;
+}
+/* ─ 세로 연결선: 각 자식 노드 위로 올라가는 선 ─ */
+.bp-oc-node > .bp-oc-children > .bp-oc-node::before {
+    content: '';
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    width: 0;
+    height: 12px;
+    border-left: 2px solid #1e4d8c;
+}
+/* ─ 부모 연결선: 부모 노드박스 아래로 내려가는 선 ─ */
+.bp-oc-node > .bp-oc-node-box::after {
+    content: '';
+    display: block;
+    width: 0;
+    height: 12px;
+    margin: 0 auto;
+    border-left: 2px solid #1e4d8c;
+}
+/* 자식 없는 노드는 연결선 숨김 */
+.bp-oc-node > .bp-oc-node-box:last-child::after {
+    display: none;
+}
+/* 미리보기·인쇄 시 모든 노드 연결선(세로선) 숨김 */
+.bp-oc-print .bp-oc-node > .bp-oc-node-box::after {
+    display: none !important;
+}
+
+/* 인쇄용 조직도 */
+.bp-oc-print {
+    font-size: 8pt;
+    max-width: 100%;
+    overflow: hidden;
+    width: 100%;
+}
+.bp-oc-print .bp-oc-level {
+    max-width: 100%;
+    flex-wrap: wrap;
+}
+.bp-oc-print .bp-oc-node {
+    padding: 0 .15rem;
+    max-width: 100%;
+    min-width: 0;
+}
+.bp-oc-print .bp-oc-node-box {
+    font-size: 7.5pt;
+    padding: .2rem .45rem;
+    border-width: 1.5px;
+    border-radius: 5px;
+    min-width: 50px;
+    max-width: 120px;
+    white-space: normal;
+    word-break: keep-all;
+    line-height: 1.25;
+}
+.bp-oc-print .bp-oc-node-box.bp-oc-root {
+    font-size: 8.5pt;
+    padding: .3rem .6rem;
+    min-width: 55px;
+    max-width: 140px;
+}
+.bp-oc-print .bp-oc-node-sub {
+    font-size: 6.5pt;
+    line-height: 1.2;
+    max-width: 120px;
+    white-space: normal;
+    word-break: keep-all;
+}
+.bp-oc-print .bp-oc-children {
+    gap: .2rem;
+    padding-top: 5px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
+    min-width: 0;
+}
+.bp-oc-print .bp-oc-children {
+    padding-top: 8px;
+}
+.bp-oc-print .bp-oc-children::before {
+    border-top-width: 1.5px;
+}
+.bp-oc-print .bp-oc-node > .bp-oc-children > .bp-oc-node::before {
+    top: -8px;
+    height: 8px;
+    border-left-width: 1.5px;
+}
+.bp-oc-print .bp-oc-node > .bp-oc-node-box::after {
+    height: 8px;
+    border-left-width: 1.5px;
+}
+
+/* ═══════════════════════════════════════════════════
+   인쇄 기능 개선 (Cube.Pdf 참조)
+   - 향상된 @media print 스타일
+   - 서버사이드 PDF 생성을 위한 인쇄 최적화
+   - 용지 설정, 페이지 번호, 워터마크 옵션
+   ═══════════════════════════════════════════════════ */
+
+/* ── 인쇄 다이얼로그 대체용 인쇄 옵션 패널 ── */
+.print-options-panel {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.3);
+    z-index: 3000;
+    width: 420px;
+    max-width: 94vw;
+    padding: 1.5rem;
+    animation: fadeInDown .25s ease;
+}
+
+.print-options-panel.open { display: block; }
+
+.print-options-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.print-options-title i { color: #2563eb; }
+
+.print-options-group {
+    margin-bottom: 1rem;
+}
+
+.print-options-group label {
+    display: block;
+    font-size: .82rem;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: .35rem;
+}
+
+.print-options-group select,
+.print-options-group input {
+    width: 100%;
+    padding: .5rem .75rem;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: .88rem;
+    font-family: inherit;
+}
+
+.print-options-actions {
+    display: flex;
+    gap: .75rem;
+    justify-content: flex-end;
+    margin-top: 1.25rem;
+}
+
+.print-options-actions button {
+    padding: .55rem 1.25rem;
+    border: none;
+    border-radius: 8px;
+    font-size: .88rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all .15s;
+}
+
+.btn-print-execute {
+    background: #2563eb;
+    color: #fff;
+}
+.btn-print-execute:hover { background: #1d4ed8; }
+
+.btn-print-cancel {
+    background: #f1f5f9;
+    color: #475569;
+}
+.btn-print-cancel:hover { background: #e2e8f0; }
+
+/* ── 인쇄 오버레이 (배경 어둡게) ── */
+.print-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.45);
+    z-index: 2999;
+}
+.print-overlay.open { display: block; }
+
+/* ── PDF 생성 진행 표시기 ── */
+.pdf-progress {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.3);
+    z-index: 3001;
+    padding: 2rem;
+    text-align: center;
+    min-width: 280px;
+}
+.pdf-progress.open { display: block; }
+.pdf-progress .spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid #e2e8f0;
+    border-top: 4px solid #2563eb;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 1rem;
+}
+.pdf-progress-text {
+    font-size: .9rem;
+    font-weight: 500;
+    color: #475569;
+}
+
+/* ── 인쇄 페이지 번호 (footer) ── */
+/* Edge 대응: position:fixed → 각 페이지 래퍼 내 absolute 사용 권장 */
+@media print {
+    .page-number {
+        position: running(footer);  /* CSS Paged Media 표준 (미지원 시 무시) */
+        bottom: auto;
+        right: auto;
+        font-size: 8pt;
+        color: #94a3b8;
+        font-family: 'Noto Sans KR', sans-serif;
+    }
+    @page {
+        @bottom-right {
+            content: element(footer);
+            font-size: 8pt;
+            color: #94a3b8;
+        }
+    }
+}
+
+/* ── 인쇄 워터마크 (초안/기밀 표시) ── */
+/* Edge 대응: position:fixed → 각 페이지 내 absolute 요소로 사용 권장 */
+@media print {
+    .print-watermark {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-30deg);
+        font-size: 60pt;
+        color: rgba(239, 68, 68, 0.08);
+        font-weight: 900;
+        z-index: 1000;
+        pointer-events: none;
+        white-space: nowrap;
+        letter-spacing: .3em;
+    }
+}
+
+/* ── 용지 크기별 @page 설정 ── */
+@page a4-landscape {
+    size: A4 landscape;
+    margin: 15mm 20mm;
+}
+@page a3-portrait {
+    size: A3 portrait;
+    margin: 20mm 25mm;
+}
+
+/* ── 인쇄 시 표 나눔 최적화 (Edge 대응 강화) ── */
+@media print {
+    table {
+        page-break-inside: auto;
+        break-inside: auto;
+    }
+    tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        page-break-after: auto;
+        break-after: auto;
+    }
+    thead {
+        display: table-header-group !important;
+    }
+    tfoot {
+        display: table-footer-group !important;
+    }
+}
+
+/* ── 토스트 메시지 (인쇄 기능 알림) ── */
+.toast-msg {
+    display: none;
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1e293b;
+    color: #fff;
+    padding: .7rem 1.5rem;
+    border-radius: 10px;
+    font-size: .88rem;
+    font-weight: 500;
+    z-index: 9999;
+    box-shadow: 0 8px 30px rgba(0,0,0,.25);
+    animation: toastIn .3s ease;
+    max-width: 90vw;
+}
+
+.toast-msg.show { display: block; }
+.toast-msg.success { background: #059669; }
+.toast-msg.error { background: #dc2626; }
+.toast-msg.info { background: #2563eb; }
+
+@keyframes toastIn {
+    from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+    to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* ── 사이드 노드 (미리보기/인쇄) ── */
+.bp-oc-node.bp-oc-side {
+    order: 999;
+    margin-left: 1rem;
+}
+.bp-oc-node.bp-oc-side > .bp-oc-node-box {
+    border-style: dashed;
+    border-color: #d97706;
+    background: #fffbeb;
+    color: #92400e;
+}
+.bp-oc-node.bp-oc-side > .bp-oc-node-sub {
+    color: #a16207;
+}
+.bp-oc-print .bp-oc-node.bp-oc-side > .bp-oc-node-box {
+    border-style: dashed;
+    border-color: #d97706;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.bp-input-table th {
+    background: #1e4d8c;
+    color: #fff;
+    font-weight: 600;
+    padding: .5rem .5rem;
+    text-align: center;
+    border: 1px solid #1e4d8c;
+    white-space: nowrap;
+}
+.bp-input-table td {
+    border: 1px solid #e2e8f0;
+    padding: .3rem .4rem;
+    vertical-align: middle;
+}
+.bp-input-table tbody tr:nth-child(even) { background: #f9fafb; }
+.bp-input-table tbody tr:hover { background: #eff6ff; }
+
+/* 삭제 버튼 */
+.bp-del-btn {
+    width: 26px; height: 26px;
+    border: none;
+    background: #fee2e2;
+    color: #dc2626;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: .75rem;
+    display: flex; align-items: center; justify-content: center;
+    margin: auto;
+    transition: background .15s;
+}
+.bp-del-btn:hover { background: #dc2626; color: #fff; }
+
+/* 연간 추진일정 테이블 */
+.bp-schedule-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .8rem;
+}
+.bp-schedule-table th {
+    background: #1e4d8c;
+    color: #fff;
+    font-weight: 600;
+    padding: .45rem .3rem;
+    text-align: center;
+    border: 1px solid #1e4d8c;
+    white-space: nowrap;
+}
+.bp-schedule-table td {
+    border: 1px solid #e2e8f0;
+    padding: .25rem .2rem;
+    vertical-align: middle;
+}
+.bp-sch-cell {
+    text-align: center;
+    width: 2.4rem;
+}
+.bp-sch-chk {
+    width: 16px; height: 16px;
+    cursor: pointer;
+    accent-color: #1e4d8c;
+}
+.bp-note-input {
+    min-width: 4rem;
+}
+.bp-schedule-table tbody tr:nth-child(even) { background: #f9fafb; }
+.bp-schedule-table tbody tr:hover { background: #eff6ff; }
+
+/* 미리보기 컨테이너 */
+#bizplanPreview {
+    background: #dde3ea;
+    padding: 2.5rem 1.5rem;
+    border: 1px solid #c8cdd4;
+    border-radius: 12px;
+    margin-top: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: auto;
+}
+#bp-preview-scaler {
+    transform-origin: top center;
+}
+/* A4 페이지 (page-break은 screen에서만 적용, 인쇄는 @media print) */
+.bp-page {
+    background: #fff;
+    box-shadow: 0 4px 20px rgba(0,0,0,.18);
+}
+@media screen {
+    .bp-page {
+        page-break-after: always;
+    }
+}
+
+/* 인쇄 시 미리보기 영역만 출력 (레거시 print-bizplan, print-bp로 대체됨) */
+@media print {
+    body.print-bizplan * { visibility: hidden; }
+    body.print-bizplan #bp-preview-scaler,
+    body.print-bizplan #bp-preview-scaler * { visibility: visible; }
+    body.print-bizplan #bp-preview-scaler {
+        position: fixed;
+        top: 0; left: 0;
+        transform: none !important;
+        width: 100% !important;
+        height: auto !important;
+    }
+    body.print-bizplan .bp-page {
+        box-shadow: none;
+        page-break-after: avoid;
+        break-after: avoid;
+        width: 21cm !important;
+        min-height: 285mm !important;
+        padding: 0.8cm 1.5cm 1.5cm 1.5cm !important;
+        margin: 0 !important;
+    }
+    body.print-bizplan .bp-page + .bp-page {
+        page-break-before: always;
+        break-before: page;
+    }
+    body.print-bizplan .bp-page:last-child {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+}
+
+
