@@ -601,16 +601,7 @@ function buildPreview() {
     document.getElementById('reportPreview').innerHTML = html.join('\n');
 
     // 렌더링 완료 후 A4 자동 페이지 분리 (레이아웃 확정 후 실행)
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-        repaginatePreview();
-        // 눈금자 및 인쇄 레이아웃 파란선 추가 (페이지 분리 후)
-        setTimeout(() => {
-            addRulerAndPrintLayout(
-                document.getElementById('reportPreview'),
-                '.rpt-preview-page-wrap'
-            );
-        }, 150);
-    }));
+    requestAnimationFrame(() => requestAnimationFrame(() => repaginatePreview()));
 }
 
 // ── 첨부서류 페이지 빌더 (56페이지) ────────────────
@@ -1128,7 +1119,7 @@ function buildPrintTable(section, diffLabel) {
 /**
  * 공통 인쇄 실행 유틸리티
  * - matchMedia('print') + afterprint 이중 감지로 신뢰성 향상
- * - fallback 타이머 5초 (기존 1.2초 → 느린 시스템 대응)
+ * - fallback 타이머 5초 (느린 시스템 대응)
  */
 function runBrowserPrint(cleanup, fallbackDelayMs = 5000) {
     let done = false;
@@ -1157,6 +1148,210 @@ function runBrowserPrint(cleanup, fallbackDelayMs = 5000) {
     }
 }
 
+// ══════════════════════════════════════════
+// 인쇄 설정 관리 (localStorage)
+// ══════════════════════════════════════════
+const PRINT_SETTINGS_KEY = 'aidocuflux_print_settings';
+
+function getPrintSettings() {
+    try {
+        const raw = localStorage.getItem(PRINT_SETTINGS_KEY);
+        if (raw) return JSON.parse(raw);
+    } catch (e) { /* ignore */ }
+    return {
+        showPageNum: true,       // 페이지 번호 표시
+        pageNumBottom: 5,        // 페이지 번호 하단 높이 (mm)
+        pageSize: 'A4',          // A4 | Letter | Legal
+        orientation: 'portrait', // portrait | landscape
+        margin: { top: 10, right: 10, bottom: 10, left: 10 }, // mm 단위
+        printBg: true            // 배경색 인쇄
+    };
+}
+
+function savePrintSettings(settings) {
+    try {
+        localStorage.setItem(PRINT_SETTINGS_KEY, JSON.stringify(settings));
+    } catch (e) { /* ignore */ }
+}
+
+/** 인쇄 설정에서 @page CSS 문자열 생성 */
+function buildPageCSS(settings) {
+    const s = settings || getPrintSettings();
+    const isEdge = /Edg\//.test(navigator.userAgent);
+    const m = s.margin || { top: 10, right: 10, bottom: 10, left: 10 };
+    const mStr = `${m.top || 10}mm ${m.right || 10}mm ${m.bottom || 10}mm ${m.left || 10}mm`;
+
+    // Edge는 @page size: landscape 미지원 → 명시적 치수 사용
+    if (s.orientation === 'landscape' && isEdge) {
+        const sizeMap = { A4: '297mm 210mm', Letter: '279mm 216mm', Legal: '356mm 216mm' };
+        const sizeVal = sizeMap[s.pageSize] || '297mm 210mm';
+        return `@page { size: ${sizeVal}; margin: ${mStr}; }`;
+    }
+    let sizeVal = s.pageSize || 'A4';
+    sizeVal += s.orientation === 'landscape' ? ' landscape' : ' portrait';
+    return `@page { size: ${sizeVal}; margin: ${mStr}; }`;
+}
+
+/** 인쇄 설정을 body 클래스로 적용 */
+function applyPrintBodyClasses(settings) {
+    const s = settings || getPrintSettings();
+    const body = document.body;
+    if (!s.showPageNum) {
+        body.classList.add('no-print-page-num');
+    } else {
+        body.classList.remove('no-print-page-num');
+    }
+    if (!s.printBg) {
+        body.classList.add('no-print-bg');
+    } else {
+        body.classList.remove('no-print-bg');
+    }
+    // 페이지 번호 높이 동적 적용
+    const bottom = s.pageNumBottom || 5;
+    let styleEl = document.getElementById('dyn-page-num-style');
+    if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'dyn-page-num-style';
+        document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `
+        .rpt-page-num, .bp-page-num { bottom: ${bottom}mm !important; }
+        body.print-bp .bp-page-num { bottom: ${bottom}mm !important; }
+        body.print-foundation .rpt-page-num { bottom: ${bottom}mm !important; }
+        body.print-report .rpt-page-num, body.print-gianser .rpt-page-num { bottom: ${bottom}mm !important; }
+    `;
+}
+
+function removePrintBodyClasses() {
+    document.body.classList.remove('no-print-page-num', 'no-print-bg');
+}
+
+// 현재 인쇄 대기 중인 콜백 타입 저장
+let _pendingPrintType = null;
+
+/**
+ * 인쇄 설정 패널 열기
+ * @param {string} printType - 'report' | 'gianser' | 'foundation' | 'bizplan'
+ */
+function openPrintSettings(printType) {
+    _pendingPrintType = printType;
+    const s = getPrintSettings();
+    document.getElementById('psPageNum').checked = s.showPageNum;
+    document.getElementById('psPageSize').value = s.pageSize;
+    document.getElementById('psOrientation').value = s.orientation;
+    const m = s.margin || { top: 10, right: 10, bottom: 10, left: 10 };
+    document.getElementById('psMarginTop').value = m.top || 10;
+    document.getElementById('psMarginRight').value = m.right || 10;
+    document.getElementById('psMarginBottom').value = m.bottom || 10;
+    document.getElementById('psMarginLeft').value = m.left || 10;
+    document.getElementById('psPageNumBottom').value = s.pageNumBottom || 5;
+    document.getElementById('psPrintBg').checked = s.printBg;
+    document.getElementById('printOverlay').classList.add('open');
+    document.getElementById('printOptionsPanel').classList.add('open');
+}
+
+function closePrintSettings() {
+    _pendingPrintType = null;
+    document.getElementById('printOverlay').classList.remove('open');
+    document.getElementById('printOptionsPanel').classList.remove('open');
+}
+
+/** 설정 적용 후 인쇄 실행 */
+function executePrintWithSettings() {
+    const settings = {
+        showPageNum: document.getElementById('psPageNum').checked,
+        pageNumBottom: parseInt(document.getElementById('psPageNumBottom').value) || 5,
+        pageSize: document.getElementById('psPageSize').value,
+        orientation: document.getElementById('psOrientation').value,
+        margin: {
+            top: parseInt(document.getElementById('psMarginTop').value) || 10,
+            right: parseInt(document.getElementById('psMarginRight').value) || 10,
+            bottom: parseInt(document.getElementById('psMarginBottom').value) || 10,
+            left: parseInt(document.getElementById('psMarginLeft').value) || 10
+        },
+        printBg: document.getElementById('psPrintBg').checked
+    };
+    savePrintSettings(settings);
+    closePrintSettings();
+
+    // 설정 적용 후 PDF 인쇄 실행
+    if (_pendingPrintType) {
+        printToPdf(_pendingPrintType);
+    }
+}
+
+/** 설정 패널 없이 바로 인쇄 (기존 인쇄 버튼): 저장된 설정 사용 */
+function quickPrint(printType) {
+    const settings = getPrintSettings();
+    const pageCss = buildPageCSS(settings);
+    applyPrintBodyClasses(settings);
+
+    switch (printType) {
+        case 'report':    _doPrintReport(pageCss, settings); break;
+        case 'gianser':   _doPrintGianser(pageCss, settings); break;
+        case 'foundation': _doPrintFoundation(pageCss, settings); break;
+        case 'bizplan':   _doPrintBizPlan(pageCss, settings); break;
+    }
+}
+
+// ── 실제 인쇄 실행 (내부 함수) ──
+
+function _doPrintReport(pageCss, settings) {
+    printSection('print-report', pageCss, 'rpt-page-style', {
+        onAfter: () => removePrintBodyClasses()
+    });
+}
+
+function _doPrintGianser(pageCss, settings) {
+    printSection('print-gianser', pageCss, 'gianser-page-style', {
+        onAfter: () => removePrintBodyClasses()
+    });
+}
+
+function _doPrintBizPlan(pageCss, settings) {
+    printSection('print-bp', pageCss, 'bp-page-style', {
+        onAfter: () => removePrintBodyClasses()
+    });
+}
+
+function _doPrintFoundation(pageCss, settings) {
+    const previewEl = document.getElementById('foundationPreview');
+    if (!previewEl || !previewEl.innerHTML.trim()) {
+        alert('미리보기를 먼저 생성해주세요.');
+        removePrintBodyClasses();
+        return;
+    }
+
+    const isEdge = /Edg\//.test(navigator.userAgent);
+    const finalCss = isEdge
+        ? '@page { size: 297mm 210mm; margin: 10mm; }'
+        : pageCss;
+
+    const scaler = document.getElementById('fd-preview-scaler');
+    const _savedContainer = {};
+    const _savedScaler = {};
+    const _props = ['width', 'height', 'transform', 'transformOrigin', 'overflow'];
+    _props.forEach(p => { _savedContainer[p] = previewEl.style[p]; });
+    if (scaler) {
+        _props.forEach(p => { _savedScaler[p] = scaler.style[p]; });
+    }
+
+    printSection('print-foundation', finalCss, 'fd-landscape-page', {
+        onBefore: () => {
+            if (isEdge) document.body.classList.add('fd-edge-landscape');
+            if (typeof prepareFdNotesPrintAsVisible === 'function') prepareFdNotesPrintAsVisible();
+            _props.forEach(p => { previewEl.style[p] = ''; });
+            if (scaler) { _props.forEach(p => { scaler.style[p] = ''; }); }
+        },
+        onAfter: () => {
+            removePrintBodyClasses();
+            document.body.classList.remove('fd-edge-landscape');
+            _props.forEach(p => { previewEl.style[p] = _savedContainer[p]; });
+            if (scaler) { _props.forEach(p => { scaler.style[p] = _savedScaler[p]; }); }
+        }
+    });
+}
+
 /**
  * 공통 인쇄 섹션 함수 - 4개 인쇄 함수의 중복 제거
  * @param {string} bodyClass - body에 추가할 CSS 클래스
@@ -1181,24 +1376,6 @@ function printSection(bodyClass, pageCss, styleId, options = {}) {
         document.getElementById(styleId)?.remove();
         if (typeof onAfter === 'function') onAfter();
     });
-}
-
-function printReport() {
-    printSection('print-report',
-        '@page { size: A4 portrait; margin: 8mm 10mm 8mm 10mm; }',
-        'rpt-page-style');
-}
-
-function printGianser() {
-    printSection('print-gianser',
-        '@page { size: A4 portrait; margin: 8mm 10mm 8mm 10mm; }',
-        'gianser-page-style');
-}
-
-function printBizPlan() {
-    printSection('print-bp',
-        '@page { size: A4 portrait; margin: 8mm 10mm 8mm 10mm; }',
-        'bp-page-style');
 }
 
 /** 인쇄 안내 토스트 메시지 (Edge 대응) */
@@ -1251,6 +1428,83 @@ window.addEventListener('afterprint', () => {
         window._ctrlPClass = null;
     }
 });
+
+function printReport()   { quickPrint('report'); }
+function printGianser()  { quickPrint('gianser'); }
+function printBizPlan()  { quickPrint('bizplan'); }
+
+// ── PDF 경유 인쇄 (서버사이드 WeasyPrint) ──────────────────
+async function printToPdf(printType) {
+    const settings = getPrintSettings();
+    let html = '';
+
+    // 인쇄 대상 HTML 수집
+    switch (printType) {
+        case 'bizplan': {
+            const scaler = document.getElementById('bp-preview-scaler');
+            if (!scaler) { alert('미리보기를 먼저 생성해주세요.'); return; }
+            html = scaler.outerHTML;
+            break;
+        }
+        case 'foundation': {
+            const scaler = document.getElementById('fd-preview-scaler');
+            if (!scaler) { alert('미리보기를 먼저 생성해주세요.'); return; }
+            html = scaler.outerHTML;
+            break;
+        }
+        case 'gianser': {
+            const area = document.getElementById('gianserPreviewArea');
+            if (!area) { alert('미리보기를 먼저 생성해주세요.'); return; }
+            html = area.innerHTML;
+            break;
+        }
+        case 'report': {
+            const preview = document.getElementById('reportPreview');
+            if (!preview) { alert('미리보기를 먼저 생성해주세요.'); return; }
+            html = preview.innerHTML;
+            break;
+        }
+        default:
+            alert('지원하지 않는 인쇄 유형입니다.');
+            return;
+    }
+
+    if (!html) { alert('인쇄할 내용이 없습니다.'); return; }
+
+    // 로딩 표시
+    _showPrintToast('<i class="fas fa-spinner fa-spin"></i> PDF 생성 중...', 'info', 0);
+
+    try {
+        const resp = await fetch('/api/pdf/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ html, settings })
+        });
+
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({ error: 'PDF 생성 실패' }));
+            throw new Error(err.error || '서버 오류');
+        }
+
+        // PDF 다운로드
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `사업계획서_${new Date().toISOString().slice(0,10)}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        // 로딩 제거
+        document.querySelector('.toast-msg.print-toast')?.remove();
+        _showPrintToast('<i class="fas fa-check-circle"></i> PDF 다운로드 완료!', 'info', 3000);
+    } catch (e) {
+        document.querySelector('.toast-msg.print-toast')?.remove();
+        _showPrintToast('<i class="fas fa-exclamation-circle"></i> ' + e.message, 'error', 4000);
+    }
+}
 
 // ── 임시저장 ──────────────────────────────────
 function saveDraft() {
@@ -1408,15 +1662,6 @@ function escHtml(s) {
 
 const FD_STORAGE_KEY = 'fd_draft';
 
-// ── 고정 업무내용 (매달 동일) ─────────────────
-const FD_FIXED_WORK = [
-    '▷바디힐더 / 워크메이트',
-    '▷기체조 / 도란공예 / 웃음치료',
-    '▷예배 / 여가활동 / 나들이',
-    '',
-    ''
-];
-
 const FD_REF_ACCS = ['mobath_copay','mobath_misc','mobath_lterm','mocare_copay','mocare_misc','mocare_lterm','subsidy','day_copay','day_misc','day_lterm','meal','donation'];
 
 // ── 직원회의 참고자료 함수 ──────────────────────
@@ -1497,14 +1742,9 @@ function syncRefToFin() {
 
 // ── 재단보고 저장하기 ──────────────────────────────
 function saveFdDraft() {
-    // note는 하나로 병합되어 fd_a1_note만 존재 → 모든 행이 같은 note 값 공유
     const actFields = ['a1','a2','a3','a4','a5'].map(r =>
         ['group','act','work','plan','note'].reduce((o,f) => {
-            if (f === 'note') {
-                o[f] = document.getElementById('fd_a1_note')?.value || '';
-            } else {
-                o[f] = document.getElementById(`fd_${r}_${f}`)?.value || '';
-            }
+            o[f] = document.getElementById(`fd_${r}_${f}`)?.value || '';
             return o;
         }, {})
     );
@@ -1580,19 +1820,12 @@ function loadFdDraft(idx) {
 function _applyFdDraft(d) {
     if (document.getElementById('fdYear')) document.getElementById('fdYear').value = d.year;
     if (document.getElementById('fdMonth')) document.getElementById('fdMonth').value = d.month;
-    // 업무결과 (업무내용: 저장값 우선, 없으면 기본값) / note는 병합되어 fd_a1_note에만 설정
+    // 업무결과
     ['a1','a2','a3','a4','a5'].forEach((r, i) => {
         const row = d.actFields[i] || {};
         ['group','act','work','plan','note'].forEach(f => {
-            if (f === 'note' && r !== 'a1') return; // note는 fd_a1_note에만 존재
             const el = document.getElementById(`fd_${r}_${f}`);
-            if (!el) return;
-            if (f === 'work') {
-                // 저장된 값이 있으면 사용, 없으면 기본값
-                el.value = (row[f] && row[f].trim()) ? row[f] : (FD_FIXED_WORK[i] || '');
-            } else {
-                el.value = row[f] || '';
-            }
+            if (el) el.value = row[f] || '';
         });
     });
     // 자금현황
@@ -1849,14 +2082,6 @@ function updateFoundationLabels() {
     if (el('fdRefPrevLabel')) el('fdRefPrevLabel').textContent = prevY + '년';
 }
 
-// ── 고정 업무내용 적용 ──────────────────────────
-function applyFixedWorkContent() {
-    ['a1','a2','a3','a4','a5'].forEach((r, i) => {
-        const el = document.getElementById(`fd_${r}_work`);
-        if (el) el.value = FD_FIXED_WORK[i] || '';
-    });
-}
-
 function openFdMonthPanel(e) {
     if (USER_PERMISSIONS !== null &&
         !(USER_PERMISSIONS.report_types || []).includes('재단보고')) {
@@ -1947,10 +2172,6 @@ function openFoundationReport(year, month) {
     document.getElementById('rptStep1').style.display = 'none';
     document.getElementById('foundationSection').style.display = 'block';
     updateFoundationLabels();
-
-    // ── 고정 업무내용 먼저 설정 ─────────────────
-    applyFixedWorkContent();
-
     window.scrollTo(0, 0);
 
     // 해당 연도+월의 가장 최근 저장본 자동 복원
@@ -1984,10 +2205,34 @@ function backToFoundationForm() {
     window.scrollTo(0, 0);
 }
 
-/**
- * 인쇄 전 fd-print-notes 상태 저장 및 필요시 강제 활성화
- * 인쇄 후 복원을 위해 이전 상태를 window._fdPrevPrintNotes에 저장
- */
+function prepareFdNotesPrintAsVisible() {
+    const scaler = document.getElementById('fd-preview-scaler');
+    if (!scaler) return false;
+    if (document.body.classList.contains('fd-notes-hidden')) return false;
+
+    const prevPrintNotesClass = document.body.classList.contains('fd-print-notes');
+    const notesForPrint = Array.isArray(window._fd_notes) ? window._fd_notes : loadFdNotes();
+    const forcePrintNotes = !prevPrintNotesClass && Array.isArray(notesForPrint) && notesForPrint.length > 0;
+
+    if (forcePrintNotes) {
+        window._fd_notes = notesForPrint;
+        document.body.classList.add('fd-print-notes');
+    }
+    if (prevPrintNotesClass || forcePrintNotes) {
+        try { renderFdNotes(); } catch (e) { /* ignore */ }
+    }
+    return forcePrintNotes;
+}
+
+function restoreFdNotesPrintMode(forcePrintNotes) {
+    if (!forcePrintNotes) return;
+    document.body.classList.remove('fd-print-notes');
+    const printBtn = document.getElementById('fdNotePrintBtn');
+    if (printBtn) printBtn.classList.remove('active');
+    try { renderFdNotes(); } catch (e) { /* ignore */ }
+}
+
+/** 인쇄 전 fd-print-notes 상태 저장 및 필요시 강제 활성화 */
 function prepareFdNotesPrintAsVisible() {
     window._fdPrevPrintNotes = document.body.classList.contains('fd-print-notes');
     const notes = Array.isArray(window._fd_notes) ? window._fd_notes : loadFdNotes();
@@ -2014,21 +2259,24 @@ function restoreFdNotesPrintMode() {
     }
 }
 
-function printFoundation() {
-    // 미리보기 존재 확인
+function printFoundation() { quickPrint('foundation'); }
+
+function savePdfFoundation() {
+    const year  = document.getElementById('fdYear')?.value  || '';
+    const month = document.getElementById('fdMonth')?.value || '';
+    document.title = year + '년 ' + month + '월 업무보고';
+
     const previewEl = document.getElementById('foundationPreview');
     if (!previewEl || !previewEl.innerHTML.trim()) {
         alert('미리보기를 먼저 생성해주세요.');
         return;
     }
 
-    // A4 가로 인쇄. Edge는 @page size: landscape 미지원이므로 명시적 치수 사용
     const isEdge = /Edg\//.test(navigator.userAgent);
     const pageSizeCSS = isEdge
         ? '@page { size: 297mm 210mm; margin: 10mm; }'
         : '@page { size: A4 landscape; margin: 10mm; }';
 
-    // 인쇄 전 inline style 백업 (container + scaler)
     const scaler = document.getElementById('fd-preview-scaler');
     const _savedContainer = {};
     const _savedScaler = {};
@@ -2042,7 +2290,6 @@ function printFoundation() {
         onBefore: () => {
             if (isEdge) document.body.classList.add('fd-edge-landscape');
             prepareFdNotesPrintAsVisible();
-            // inline 스타일 초기화 (CSS 인쇄 규칙 우선)
             _props.forEach(p => { previewEl.style[p] = ''; });
             if (scaler) {
                 _props.forEach(p => { scaler.style[p] = ''; });
@@ -2050,124 +2297,14 @@ function printFoundation() {
         },
         onAfter: () => {
             document.body.classList.remove('fd-edge-landscape');
+            document.title = 'AIDocuFlux - 보고서 작성';
             restoreFdNotesPrintMode();
-            // inline style 복원
             _props.forEach(p => { previewEl.style[p] = _savedContainer[p] || ''; });
             if (scaler) {
                 _props.forEach(p => { scaler.style[p] = _savedScaler[p] || ''; });
             }
         }
     });
-}
-
-/** 리치 편집기로 재단보고서 편집 */
-function openFoundationRichEditor() {
-    const previewArea = document.getElementById('fd-preview-scaler');
-    if (!previewArea) {
-        alert('미리보기 내용이 없습니다. 먼저 미리보기를 생성해주세요.');
-        return;
-    }
-
-    if (!window.RichEditor) {
-        alert('편집기를 불러올 수 없습니다. 페이지를 새로고침해주세요.');
-        return;
-    }
-
-    if (window.RichEditor.isActive) {
-        // 편집 종료 시 자동 저장
-        const html = previewArea.innerHTML;
-        window.RichEditor.deactivate();
-        saveFoundationRichEditor(html);
-    } else {
-        // 저장 콜백 설정 (저장 버튼 / Ctrl+S)
-        window.RichEditor.onSave = function(container) {
-            saveFoundationRichEditor(container.innerHTML);
-        };
-        // 편집 종료 콜백 (완료 버튼 / Esc)
-        window.RichEditor.onDeactivate = function(container) {
-            saveFoundationRichEditor(container.innerHTML);
-        };
-        window.RichEditor.activate('#fd-preview-scaler');
-    }
-}
-
-/** 리치편집된 재단보고서 HTML을 서버에 저장 (기본 템플릿으로) */
-async function saveFoundationRichEditor(html) {
-    try {
-        const resp = await fetch('/api/foundation-template-override', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ html: html })
-        });
-        const data = await resp.json();
-        if (data.success) {
-            showFdToast('✅ 리치편집 내용이 기본 템플릿으로 저장되었습니다.');
-        }
-    } catch (e) {
-        console.error('재단보고서 템플릿 저장 실패:', e);
-        showFdToast('⚠️ 저장 중 오류가 발생했습니다.');
-    }
-}
-
-/** 저장된 재단보고서 리치편집 템플릿 불러오기 */
-async function loadFoundationRichEditorOverride() {
-    try {
-        const resp = await fetch('/api/foundation-template-override');
-        const data = await resp.json();
-        if (data.success && data.html) {
-            const scaler = document.getElementById('fd-preview-scaler');
-            if (scaler) {
-                scaler.innerHTML = data.html;
-                // scale 재조정
-                fitFoundationPreviewScale();
-                // 노트 레이어가 있다면 다시 초기화
-                try { initFdNotes(); } catch(e) {}
-                showFdToast('📋 저장된 편집 템플릿을 불러왔습니다. (저장자: ' + (data.savedBy || '알 수 없음') + ')');
-                return true;
-            }
-        }
-    } catch (e) {
-        console.error('재단보고서 템플릿 불러오기 실패:', e);
-    }
-    return false;
-}
-
-/** 재단보고서 리치편집 템플릿 초기화 (원본 복원) */
-async function resetFoundationRichEditor() {
-    if (!confirm('저장된 리치편집 템플릿을 초기화하고 원본으로 복원하시겠습니까?')) return;
-    try {
-        const resp = await fetch('/api/foundation-template-override', { method: 'DELETE' });
-        const data = await resp.json();
-        if (data.success) {
-            // 미리보기 다시 생성
-            document.getElementById('foundationPreview').innerHTML = buildFoundationPreview();
-            requestAnimationFrame(() => { fitFoundationPreviewScale(); });
-            try { initFdNotes(); } catch(e) {}
-            try { enableTableEditing(); } catch(e) {}
-            showFdToast('✅ 기본 템플릿으로 복원되었습니다.');
-        }
-    } catch (e) {
-        console.error('템플릿 초기화 실패:', e);
-        showFdToast('⚠️ 초기화 중 오류가 발생했습니다.');
-    }
-}
-
-/** 토스트 메시지 표시 (재단보고서용) */
-function showFdToast(msg) {
-    let toast = document.getElementById('fd-toast');
-    if (!toast) {
-        toast = document.createElement('div');
-        toast.id = 'fd-toast';
-        toast.style.cssText = 'position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);'
-            + 'background:#1e293b;color:#e2e8f0;padding:.75rem 1.5rem;border-radius:8px;'
-            + 'z-index:9999;font-size:.9rem;box-shadow:0 4px 16px rgba(0,0,0,.4);'
-            + 'transition:opacity .3s;pointer-events:none;';
-        document.body.appendChild(toast);
-    }
-    toast.textContent = msg;
-    toast.style.opacity = '1';
-    clearTimeout(toast._timeout);
-    toast._timeout = setTimeout(() => { toast.style.opacity = '0'; }, 2500);
 }
 function previewFoundation() {
     document.getElementById('foundationSection').style.display = 'none';
@@ -2297,7 +2434,6 @@ function syncRulerSize(previewEl, previewW, previewH) {
             rulerHLabels.appendChild(label);
         }
     }
-    
     // 눈금자 레이블 재생성 (세로)
     if (rulerVLabels) {
         rulerVLabels.innerHTML = '';
@@ -2782,24 +2918,18 @@ function buildFoundationPreview() {
 
     // ──── 2페이지: 업무결과 및 활동계획
     function getAct(n, f) {
-        if (f === 'note') {
-            // note는 병합되어 fd_a1_note만 존재
-            const v = document.getElementById('fd_a1_note')?.value || '';
-            return escHtml(v).replace(/\n/g, '<br>');
-        }
         const v = document.getElementById('fd_a' + n + '_' + f)?.value || '';
         return escHtml(v).replace(/\n/g, '<br>');
     }
     function actRow(n) {
-        const cells = `<td class="text-center fd-act-num">${n}</td>
+        return `<tr>
+            <td class="text-center fd-act-num">${n}</td>
             <td>${getAct(n,'group')}</td>
             <td>${getAct(n,'act')}</td>
             <td>${getAct(n,'work')}</td>
-            <td>${getAct(n,'plan')}</td>`;
-        if (n === 1) {
-            return `<tr>${cells}<td rowspan="5">${getAct(1,'note')}</td></tr>`;
-        }
-        return `<tr>${cells}</tr>`;
+            <td>${getAct(n,'plan')}</td>
+            <td>${getAct(n,'note')}</td>
+        </tr>`;
     }
     const p2 = `
 <div class="fd-content-page">
@@ -2877,10 +3007,10 @@ function buildFoundationPreview() {
     <div class="fd-sub-label">1. 자금현황</div>
     <table class="fd-fin-print-table">
         <colgroup>
-            <col style="width:14%"><col style="width:10%"><col style="width:10%">
-            <col style="width:9%"><col style="width:7%">
-            <col style="width:10%"><col style="width:10%">
-            <col style="width:9%"><col style="width:7%">
+            <col style="width:10%"><col style="width:8.5%"><col style="width:8.5%">
+            <col style="width:8%"><col style="width:5.5%">
+            <col style="width:8.5%"><col style="width:8.5%">
+            <col style="width:8%"><col style="width:5.5%">
         </colgroup>
         <thead>
             <tr>
@@ -2913,8 +3043,8 @@ function buildFoundationPreview() {
 </div>`;
 
     const pages = [p1, p2, p3];
-    const pageWraps = pages.map((p) =>
-        `<div class="fd-page-wrap">${p}</div>`
+    const pageWraps = pages.map((p, i) =>
+        `<div class="fd-page-wrap">${p}<div class="rpt-page-num">${i+1}</div></div>`
     ).join('\n');
     return `<div id="fd-preview-scaler">${pageWraps}</div>`;
 }
@@ -3127,21 +3257,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'Shift') hideAll();
     });
     document.addEventListener('mouseleave', hideAll);
-
-    // ── 미리보기 scale 리사이즈 대응 ──
-    let _fdResizeTimer = null;
-    window.addEventListener('resize', () => {
-        if (_fdResizeTimer) clearTimeout(_fdResizeTimer);
-        _fdResizeTimer = setTimeout(() => {
-            const preview = document.getElementById('foundationPreview');
-            if (preview && preview._fdScale !== undefined) {
-                fitFoundationPreviewScale();
-                // 눈금자 크기도 다시 맞춤
-                try { addRulerAndPrintLayout(preview, '.fd-page-wrap'); } catch(e) {}
-            }
-            _fdResizeTimer = null;
-        }, 250);
-    });
 });
 
 // ══════════════════════════════════════════════════════════
@@ -3679,13 +3794,6 @@ function previewGianser() {
         document.getElementById('gianserSection').style.display = 'none';
         document.getElementById('gianserPreviewSection').style.display = 'block';
         document.getElementById('gianserPreviewSection').scrollIntoView({ behavior: 'smooth' });
-        // 눈금자 및 인쇄 레이아웃 파란선 추가
-        setTimeout(() => {
-            addRulerAndPrintLayout(
-                document.getElementById('gianserPreviewArea'),
-                '.gianser-doc'
-            );
-        }, 150);
         return;
     }
 
@@ -3733,38 +3841,11 @@ function previewGianser() {
     document.getElementById('gianserSection').style.display = 'none';
     document.getElementById('gianserPreviewSection').style.display = 'block';
     document.getElementById('gianserPreviewSection').scrollIntoView({ behavior: 'smooth' });
-    // 눈금자 및 인쇄 레이아웃 파란선 추가
-    setTimeout(() => {
-        addRulerAndPrintLayout(
-            document.getElementById('gianserPreviewArea'),
-            '.gianser-doc'
-        );
-    }, 150);
 }
 
 function backToGianserForm() {
     document.getElementById('gianserPreviewSection').style.display = 'none';
     document.getElementById('gianserSection').style.display = 'block';
-}
-
-/** 리치 편집기로 기안서 편집 */
-function openGianserRichEditor() {
-    const previewArea = document.getElementById('gianserPreviewArea');
-    if (!previewArea) {
-        alert('미리보기 내용이 없습니다. 먼저 미리보기를 생성해주세요.');
-        return;
-    }
-
-    if (!window.RichEditor) {
-        alert('편집기를 불러올 수 없습니다. 페이지를 새로고침해주세요.');
-        return;
-    }
-
-    if (window.RichEditor.isActive) {
-        window.RichEditor.deactivate();
-    } else {
-        window.RichEditor.activate('#gianserPreviewArea');
-    }
 }
 
 // ══════════════════════════════════════════════════════════
@@ -4211,6 +4292,14 @@ const BP_DEFAULT_ENV_BUDGET = [
     { col1: '환경개선', col2: '상반기', col3: '프로그램실 장판 교체',                                          col4: '2,000,000' },
     { col1: '환경개선', col2: '하반기', col3: '낡고 지저분한 기관의 벽지를 깨끗하고 정서적 안정적인 색으로 도배', col4: '1,000,000' },
     { col1: '전문소독', col2: '상반기', col3: '전문소독업체 계약을 통해 전문소독 실시',                          col4: '600,000' },
+];
+
+// ── 총 사업예산 (고정 테이블)
+const BP_DEFAULT_TOTAL_BUDGET = [
+    { label: '총계',    v2: '2,204,670', v3: '2,207,670', diff: '3,000' },
+    { label: '주간보호', v2: '1,214,170', v3: '1,217,170', diff: '3,000' },
+    { label: '방문요양', v2: '859,730',   v3: '859,730',   diff: '-' },
+    { label: '방문목욕', v2: '130,770',   v3: '130,770',   diff: '-' },
 ];
 
 // ── 기관현황 (가로형)
@@ -5009,6 +5098,7 @@ function bpInitAll() {
     bpInitBudgetTable('bpEduBudgetTbody',  BP_DEFAULT_EDU_BUDGET);
     bpInitBudgetTable('bpWelBudgetTbody',  BP_DEFAULT_WEL_BUDGET);
     bpInitBudgetTable('bpEnvBudgetTbody',  BP_DEFAULT_ENV_BUDGET);
+    bpInitTotalBudget();
 }
 
 function backToRptStep1BizPlan() {
@@ -5138,6 +5228,13 @@ function bpInitBudgetTable(tbodyId, data) {
         }
     });
 }
+function bpInitTotalBudget() {
+    const tbody = document.getElementById('bpTotalBudgetTbody');
+    if (!tbody || tbody.children.length > 0) return;
+    BP_DEFAULT_TOTAL_BUDGET.forEach(r => {
+        tbody.insertAdjacentHTML('beforeend', bpTotalBudgetRowHTML(r.label, r.v2, r.v3, r.diff));
+    });
+}
 function bpBudgetRowHTML(c1, c2, c3, c4) {
     return `<tr>
         <td><input type="text" class="form-control form-control-sm" value="${_bpEsc(c1)}"></td>
@@ -5154,6 +5251,15 @@ function bpProgBudgetRowHTML(c1, c2, c4) {
         <td><textarea class="form-control form-control-sm bp-budget-textarea" rows="2">${_bpEsc(c2)}</textarea></td>
         <td><input type="text" class="form-control form-control-sm" value="${_bpEsc(c4)}"></td>
         <td><button type="button" class="bp-del-btn" onclick="this.closest('tr').remove()"><i class="fas fa-times"></i></button></td>
+    </tr>`;
+}
+// ── 총 사업예산 행 (고정 레이블 + 금액 입력)
+function bpTotalBudgetRowHTML(label, v2, v3, diff) {
+    return `<tr>
+        <td style="font-weight:600;background:#f1f5f9;padding:.4rem .5rem">${_bpEsc(label)}</td>
+        <td><input type="text" class="form-control form-control-sm bp-amount" value="${_bpEsc(v2)}"></td>
+        <td><input type="text" class="form-control form-control-sm bp-amount" value="${_bpEsc(v3)}"></td>
+        <td><input type="text" class="form-control form-control-sm bp-amount" value="${_bpEsc(diff)}"></td>
     </tr>`;
 }
 function addBpProgBudgetRow() {
@@ -5174,35 +5280,9 @@ function previewBizPlan() {
     document.getElementById('bizplanPreview').innerHTML = buildBizPlanPreview();
     window.scrollTo(0, 0);
 
-    // 페이지 레이아웃 보기 토글 버튼 표시
-    const layoutToggle = document.getElementById('bpLayoutToggle');
-    if (layoutToggle) layoutToggle.style.display = '';
-
     requestAnimationFrame(() => {
         applyBpPreviewScale(false);
     });
-
-    // 눈금자 및 인쇄 레이아웃 파란선 추가
-    setTimeout(() => {
-        addRulerAndPrintLayout(
-            document.getElementById('bizplanPreview'),
-            '.bp-page'
-        );
-    }, 250);
-}
-
-// ── 페이지 레이아웃 보기 토글 ──
-let bpLayoutMode = false;  // false=맞춤보기, true=페이지레이아웃
-function toggleBpLayout() {
-    bpLayoutMode = !bpLayoutMode;
-    const btn = document.getElementById('bpLayoutToggle');
-    if (btn) {
-        btn.innerHTML = bpLayoutMode
-            ? '<i class="fas fa-compress"></i> 맞춤보기'
-            : '<i class="fas fa-expand"></i> 페이지 레이아웃';
-        btn.className = 'btn btn-sm ' + (bpLayoutMode ? 'btn-primary' : 'btn-outline');
-    }
-    applyBpPreviewScale(bpLayoutMode);
 }
 
 function applyBpPreviewScale(layoutMode) {
@@ -5219,8 +5299,8 @@ function applyBpPreviewScale(layoutMode) {
         scaler.style.transformOrigin = '';
         scaler.style.width           = A4_W_PX + 'px';
         scaler.style.height          = 'auto';
-        container.style.background   = '#e8ecf1';
-        container.style.padding      = '1.5rem';
+        container.style.background   = '#fff';
+        container.style.padding      = '1.5rem 1.5rem 4rem 1.5rem';
         container.style.overflowX    = 'auto';
         scaler.querySelectorAll('.bp-page').forEach(p => {
             p.style.boxShadow = '0 2px 12px rgba(0,0,0,.12)';
@@ -5235,17 +5315,23 @@ function applyBpPreviewScale(layoutMode) {
         const scale   = Math.min(1, availW / A4_W_PX);
         scaler.style.transform       = `scale(${scale})`;
         scaler.style.transformOrigin = 'top center';
-        scaler.style.width           = (A4_W_PX * scale) + 'px';
-        const pageCount = scaler.querySelectorAll('.bp-page').length;
-        scaler.style.height          = (A4_H_PX * pageCount + 44.8*(pageCount-1)) + 'px';
-        container.style.background   = '#dde3ea';
-        container.style.padding      = '2.5rem 1.5rem';
+        scaler.style.width           = (A4_W_PX) + 'px';
+        // 가변 높이: 실제 페이지 높이 합산
+        const pages = scaler.querySelectorAll('.bp-page');
+        let totalHeightPx = 0;
+        pages.forEach((p, i) => {
+            totalHeightPx += p.scrollHeight;
+        });
+        const gapTotal = 44.8 * (pages.length - 1);
+        scaler.style.height          = (totalHeightPx + gapTotal) + 'px';
+        container.style.background   = '#fff';
+        container.style.padding      = '2.5rem 1.5rem 5rem 1.5rem';
         container.style.overflowX    = 'auto';
         scaler.querySelectorAll('.bp-page').forEach(p => {
             p.style.boxShadow = '0 4px 20px rgba(0,0,0,.18)';
             p.style.marginBottom = '';
         });
-        container.style.minHeight = (A4_H_PX * scale * pageCount + 44.8*scale*(pageCount-1) + 80) + 'px';
+        container.style.minHeight = (totalHeightPx * scale + gapTotal * scale + 200) + 'px';
     }
 
     // 조직도 자동 축소: 페이지 너비를 벗어나면 scale down
@@ -5261,6 +5347,33 @@ function applyBpPreviewScale(layoutMode) {
             tree.style.height = (tree.scrollHeight * ocScale) + 'px';
         }
     });
+}
+
+// ── 항목별 분리 헬퍼: 구분자(■, ▶, ◆ 등) 기준으로 각 항목을 개별 div로 감싸 페이지 넘김 시 통째로 유지
+function _wrapKeepItems(text, marker) {
+    if (!text || !text.trim()) return '';
+    const escapedMarker = marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const parts = text.split(new RegExp(`(${escapedMarker})`));
+    if (parts.length <= 2) {
+        // 구분자가 없으면 통째로 하나의 블록
+        return `<div class="bp-item-block" style="white-space:pre-line;margin:.1rem 0">${text}</div>`;
+    }
+    let html = '';
+    for (let i = 0; i < parts.length; i++) {
+        const part = parts[i];
+        if (!part || !part.trim()) continue;
+        if (part === marker) {
+            // 다음 부분과 합쳐서 하나의 항목 블록 생성
+            i++;
+            if (i < parts.length && parts[i] && parts[i].trim()) {
+                html += `<div class="bp-item-block" style="white-space:pre-line;margin:.1rem 0">${marker}${parts[i]}</div>`;
+            }
+        } else {
+            // 마커 앞에 오는 텍스트 (첫 번째 마커 이전)
+            html += `<div class="bp-item-block" style="white-space:pre-line;margin:.1rem 0">${part}</div>`;
+        }
+    }
+    return html;
 }
 
 // ── 미리보기 HTML 생성
@@ -5299,8 +5412,8 @@ function buildBizPlanPreview() {
 
     // 스타일 공통 변수
     const PS  = `font-family:'Noto Sans KR',-apple-system,sans-serif;font-size:9.5pt;color:#111;line-height:1.6;box-sizing:border-box;`;
-    const PW  = `width:21cm;min-height:29.7cm;padding:1.8cm 1.8cm 1.5cm;background:#fff;position:relative;`;
-    const pn   = (n, t) => `<div class="bp-page-num" style="margin-top:1.2rem;padding-top:.6rem;text-align:center;font-size:8.5pt;color:#666;border-top:1px solid #e2e8f0">- ${n} / ${t} -</div>`;
+    const PW  = `width:21cm;min-height:29.7cm;padding:0 1.8cm 0 1.8cm;background:#fff;position:relative;`;
+    const pn   = (n, t) => `<div class="bp-page-num">- ${n} / ${t} -</div>`;
     const TOTAL_PAGES = 10;
     // 평가 지표 배지
     const EV  = (tag) => '';
@@ -5388,7 +5501,7 @@ function buildBizPlanPreview() {
             const ins = tr.querySelectorAll('input[type="text"]');
             if (tbodyId === 'bpProgBudgetTbody') {
                 const ta = tr.querySelector('textarea');
-                rows += `<tr><td style="${TD};text-align:center">${esc(ins[0]?.value||'')}</td><td style="${TD};text-align:center"></td><td style="${TD}">${nl2br(esc(ta?.value||''))}</td><td style="${TD};text-align:right">${esc(ins[1]?.value||'')}</td></tr>`;
+                rows += `<tr><td style="${TD};text-align:center">${esc(ins[0]?.value||'')}</td><td style="${TD}">${nl2br(esc(ta?.value||''))}</td><td style="${TD};text-align:right">${esc(ins[1]?.value||'')}</td></tr>`;
             } else {
                 rows += `<tr><td style="${TD};text-align:center">${esc(ins[0]?.value||'')}</td><td style="${TD};text-align:center">${esc(ins[1]?.value||'')}</td><td style="${TD}">${nl2br(esc(ins[2]?.value||''))}</td><td style="${TD};text-align:right">${esc(ins[3]?.value||'')}</td></tr>`;
             }
@@ -5407,6 +5520,14 @@ function buildBizPlanPreview() {
     const welBudRows  = readBudgetRows('bpWelBudgetTbody');
     const envBudRows  = readBudgetRows('bpEnvBudgetTbody');
 
+    // 총 사업예산 행 읽기
+    let totalBudRows = '';
+    document.getElementById('bpTotalBudgetTbody')?.querySelectorAll('tr').forEach(tr => {
+        const labelEl = tr.querySelector('td');
+        const ins = tr.querySelectorAll('input[type="text"]');
+        totalBudRows += `<tr><td style="${TD};text-align:center;font-weight:600;background:#f1f5f9">${esc(labelEl?.textContent||'')}</td><td style="${TD};text-align:right">${esc(ins[0]?.value||'')}</td><td style="${TD};text-align:right">${esc(ins[1]?.value||'')}</td><td style="${TD};text-align:right">${esc(ins[2]?.value||'')}</td></tr>`;
+    });
+
     // 인력 행 HTML
     let staffThs = staffLabels.map(l=>`<th style="${TH}">${l}</th>`).join('') + `<th style="${TH}">계</th>`;
     let staffTds = staff.map(v=>`<td style="${TD};text-align:center">${v}</td>`).join('') + `<td style="${TD};text-align:center;font-weight:700">${staffTotal}</td>`;
@@ -5416,9 +5537,9 @@ function buildBizPlanPreview() {
     const budTH3 = (h1,h2,h3) => `<tr><th style="${TH};width:16%">${h1}</th><th style="${TH}">${h2}</th><th style="${TH};width:14%">예산(원)</th></tr>`;
 
     // ── PAGE 1: 표지
-    const p1 = `<div class="bp-page" style="${PS}${PW}padding:0 !important">
+    const p1 = `<div class="bp-page" style="${PS}${PW}">
         <!-- 용지여백(위15 아래15 좌20 우20mm)에 맞춘 가장자리 선 -->
-        <div style="margin:15mm 20mm;border:2px solid #222;height:calc(29.7cm - 55mm);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;padding:1.4cm 1.2cm">
+        <div style="margin:10mm 9mm;border:2px solid #222;height:calc(29.7cm - 45mm);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;padding:1.4cm 1.2cm">
             <!-- 상단 1/3: 제목 + 년도 (가운데 정렬) -->
             <div style="flex:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8rem">
                 <div style="border-top:5px solid #111;border-bottom:5px solid #111;padding:.9rem 0 1.4rem;width:100%;text-align:center">
@@ -5446,16 +5567,15 @@ function buildBizPlanPreview() {
         <p style="font-size:7.5pt;color:#888;margin-bottom:.8rem;text-align:center">※ 본 사업계획서는 2026년 장기요양기관 재가급여(주야간보호) 평가매뉴얼 평가지표 2번(사업계획)에 준하여 작성됨</p>
         <table style="${TBL}margin-bottom:1.4rem">
             <tbody>
-                <tr style="background:#f0f4ff"><td style="${TD};font-weight:700;width:14%">1. 사업개요</td><td style="${TD};width:72%">기관정보 · 시설현황 · 인력현황 · 조직도 · 기관연혁</td></tr>
-                <tr><td style="${TD};font-weight:700">2. 사업목표</td><td style="${TD}">기관운영 목표 · 서비스제공 목표 · 직원관리 목표</td></tr>
-                <tr style="background:#f0f4ff"><td style="${TD};font-weight:700">3. 사업대상</td><td style="${TD}">입소대상자 · 보호자 · 종사자</td></tr>
-                <tr><td style="${TD};font-weight:700">4. 사업내용</td><td style="${TD}">급여제공 · 수입사업 · 비급여 수가 · 연간업무일정</td></tr>
-                <tr style="background:#f0f4ff"><td style="${TD};font-weight:700">5. 사업계획</td><td style="${TD}">기관운영 · 서비스제공 · 직원관리 (기관운영, 교육, 환경안전, 의료재활, 급식위생, 프로그램, 직원복지)</td></tr>
-                <tr><td style="${TD};font-weight:700">6. 사업예산</td><td style="${TD}">프로그램예산 · 교육예산 · 복지예산 · 환경사업예산</td></tr>
+                <tr style="background:#f0f4ff"><td style="${TD};font-weight:700;width:14%">1. 기관개요</td><td style="${TD};width:72%">기관정보 · 시설현황 · 인력현황 · 조직 및 업무분장 · 기관연혁</td></tr>
+                <tr><td style="${TD};font-weight:700">2. 사업개요</td><td style="${TD}">사업대상 · 사업목표</td></tr>
+                <tr style="background:#f0f4ff"><td style="${TD};font-weight:700">3. 사업내용</td><td style="${TD}">급여제공 · 사업항목별 내용 · 비급여 수가 · 일일 업무일정 · 연간 업무일정</td></tr>
+                <tr><td style="${TD};font-weight:700">4. 사업계획</td><td style="${TD}">기관운영(행사운영·시설관리) · 서비스제공(의료재활·급식위생·프로그램) · 직원관리(교육·복지)</td></tr>
+                <tr style="background:#f0f4ff"><td style="${TD};font-weight:700">5. 사업예산</td><td style="${TD}">시설관리예산 · 프로그램예산 · 교육예산 · 복지예산 · 총사업예산</td></tr>
             </tbody>
         </table>
 
-        <div style="${H2}">1. 사업개요 ${EV('[평가 2-1] 기관운영')}</div>
+        <div style="${H2}">1. 기관개요 ${EV('[평가 2-1] 기관운영')}</div>
         <p style="font-size:9pt;margin:.3rem 0 .5rem">◯ 사업개요<br>${nl2br(esc(projDesc))}</p>
 
         <p style="font-size:9pt;font-weight:700;margin:.4rem 0 .2rem">◯ 기관정보</p>
@@ -5521,23 +5641,24 @@ function buildBizPlanPreview() {
 
     // ── PAGE 3: 2.사업목표 + 3.사업대상
     const p3 = `<div class="bp-page" style="${PS}${PW}">
-        <div style="${H2}">2. 사업목표 ${EV('[평가 2-1] 기관운영')}</div>
+        <div style="${H2}">2. 사업개요 ${EV('[평가 2-1] 기관운영')}</div>
+        <p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 사업대상</p>
+        <p style="font-size:9pt;margin:.3rem 0;white-space:pre-line">${nl2br(esc(target1))}</p>
+
+        <p style="font-size:9pt;font-weight:700;margin:.6rem 0 .2rem">◯ 사업목표</p>
         <p style="font-size:9pt;margin:.3rem 0;white-space:pre-line">${nl2br(esc(goalDesc))}</p>
 
-        <div style="${H2}">3. 사업대상 ${EV('[평가 2-2] 서비스제공')}</div>
-        <p style="font-size:9pt;margin:.3rem 0">◯ 입소대상자<br>${nl2br(esc(target1))}</p>
-
-        <div style="${H2}">4. 사업내용 ${EV('[평가 2-2] 서비스제공')}</div>
+        <div style="${H2}">3. 사업내용 ${EV('[평가 2-2] 서비스제공')}</div>
         <p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 급여제공</p>
-        <div style="font-size:9pt;border:1px solid #c8d0da;border-radius:4px;padding:.5rem .7rem;margin:.3rem 0;white-space:pre-line">${nl2br(esc(contentDesc))}</div>
+        <div class="bp-item-wrap" style="font-size:9pt;border:1px solid #c8d0da;border-radius:4px;padding:.5rem .7rem;margin:.3rem 0">${_wrapKeepItems(nl2br(esc(contentDesc)),'■')}</div>
         <p style="font-size:9pt;font-weight:700;margin:.8rem 0 .2rem">◯ 사업항목별 내용</p>
-        <div style="font-size:9pt;border:1px solid #c8d0da;border-radius:4px;padding:.5rem .7rem;margin:.3rem 0;white-space:pre-line">${nl2br(esc(bizItems))}</div>
+        <div class="bp-item-wrap" style="font-size:9pt;border:1px solid #c8d0da;border-radius:4px;padding:.5rem .7rem;margin:.3rem 0">${_wrapKeepItems(nl2br(esc(bizItems)),'■')}</div>
         ${pn(3, TOTAL_PAGES)}
     </div>`;
 
     // ── PAGE 4: 수입사업 + 비급여 수가 + 일일업무일정
     const p4 = `<div class="bp-page" style="${PS}${PW}">
-        <div style="${H2}">4. 사업내용</div>
+        <div style="${H2}">3. 사업내용</div>
         <p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 수입사업</p>
         <table style="${TBL}">
             <thead><tr><th style="${TH};width:22%">항목</th><th style="${TH}">서비스 내용</th></tr></thead>
@@ -5570,7 +5691,7 @@ function buildBizPlanPreview() {
 
     // ── PAGE 5: 연간업무일정
     const p4b = `<div class="bp-page" style="${PS}${PW}">
-        <div style="${H2}">4. 사업내용</div>
+        <div style="${H2}">3. 사업내용</div>
         <p style="font-size:9pt;font-weight:700;margin:.8rem 0 .4rem">◯ 연간 업무일정</p>
         <table style="${TBL};font-size:8pt">
             <thead><tr><th style="${TH};width:22%">업무</th>${mH}<th style="${TH};width:8%">비고</th></tr></thead>
@@ -5581,80 +5702,87 @@ function buildBizPlanPreview() {
 
     // ── PAGE 6: 5.사업계획 - 5-1.기관운영 + 5-2.서비스제공(의료재활)
     const p5 = `<div class="bp-page" style="${PS}${PW}">
-        <div style="${H2}">5. 사업계획</div>
+        <div style="${H2}">4. 사업계획</div>
 
-        <p style="font-size:10pt;font-weight:700;color:#1e4d8c;margin:.8rem 0 .2rem">5-1. 기관운영</p>
+        <p style="font-size:10pt;font-weight:700;color:#1e4d8c;margin:.8rem 0 .2rem">4-1. 기관운영</p>
         <p style="font-size:8pt;color:#666;margin:0 0 .4rem">시설 및 설비 관리, 기관 내 행사운영 등</p>
-        <p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 기관 내 행사운영 사업 ${EV('[평가 2-1]')}</p>
-        <table style="${TBL}"><thead>${planTH}</thead><tbody>${orgRows}</tbody></table>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 기관 내 행사운영 사업 ${EV('[평가 2-1]')}</p>
+        <table style="${TBL}"><thead>${planTH}</thead><tbody>${orgRows}</tbody></table></div>
 
-        <p style="font-size:9pt;font-weight:700;margin:.6rem 0 .2rem">◯ 시설 및 설비관리사업</p>
-        <table style="${TBL}"><thead>${planTH}</thead><tbody>${envRows}</tbody></table>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.6rem 0 .2rem">◯ 시설 및 설비관리사업</p>
+        <table style="${TBL}"><thead>${planTH}</thead><tbody>${envRows}</tbody></table></div>
 
-        <p style="font-size:10pt;font-weight:700;color:#1e4d8c;margin:.8rem 0 .2rem">5-2. 서비스제공</p>
+        <p style="font-size:10pt;font-weight:700;color:#1e4d8c;margin:.8rem 0 .2rem">4-2. 서비스제공</p>
         <p style="font-size:8pt;color:#666;margin:0 0 .4rem">수급자(보호자)에게 제공하는 서비스 내용, 프로그램 등</p>
-        <p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 의료재활사업</p>
-        <table style="${TBL}"><thead>${planTH}</thead><tbody>${medRows}</tbody></table>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 의료재활사업</p>
+        <table style="${TBL}"><thead>${planTH}</thead><tbody>${medRows}</tbody></table></div>
         ${pn(6, TOTAL_PAGES)}
     </div>`;
 
     // ── PAGE 7: 5.사업계획 - 급식위생 + 프로그램
     const p6 = `<div class="bp-page" style="${PS}${PW}">
-        <div style="${H2}">5. 사업계획</div>
+        <div style="${H2}">4. 사업계획</div>
 
-        <p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 급식위생사업</p>
-        <table style="${TBL}"><thead>${planTH}</thead><tbody>${foodRows}</tbody></table>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 급식위생사업</p>
+        <table style="${TBL}"><thead>${planTH}</thead><tbody>${foodRows}</tbody></table></div>
 
-        <p style="font-size:9pt;font-weight:700;margin:.6rem 0 .2rem">◯ 프로그램 사업</p>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.6rem 0 .2rem">◯ 프로그램 사업</p>
         <p style="font-size:8pt;color:#444;margin-bottom:.3rem">- 정기적으로 수급자의 심신 상태를 고려하여 적절한 인지기능 프로그램 및 신체활동프로그램을 제공한다.<br>- 가족교육 등 가족지지 및 참여프로그램을 제공하고, 반기 1회 가족 내방 프로그램을 운영한다.<br>- 5등급·인지지원등급 수급자 대상 인지활동형 프로그램을 제공한다.</p>
         <table style="${TBL};font-size:8.5pt">
             <thead><tr><th style="${TH};width:12%">프로그램<br>종류</th><th style="${TH};width:18%">세부프로그램명</th><th style="${TH}">세부프로그램내용</th><th style="${TH};width:10%">주기</th></tr></thead>
             <tbody>${progRows}</tbody>
-        </table>
+        </table></div>
         ${pn(7, TOTAL_PAGES)}
     </div>`;
 
     // ── PAGE 8: 5.사업계획 - 5-3.직원관리
     const p6b = `<div class="bp-page" style="${PS}${PW}">
-        <div style="${H2}">5. 사업계획</div>
+        <div style="${H2}">4. 사업계획</div>
 
-        <p style="font-size:10pt;font-weight:700;color:#1e4d8c;margin:.8rem 0 .2rem">5-3. 직원관리</p>
+        <p style="font-size:10pt;font-weight:700;color:#1e4d8c;margin:.8rem 0 .2rem">4-3. 직원관리</p>
         <p style="font-size:8pt;color:#666;margin:0 0 .4rem">보수&amp;복지제도, 직원교육 사업 등</p>
-        <p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 직원교육 사업</p>
-        <table style="${TBL}"><thead>${planTH}</thead><tbody>${eduRows}</tbody></table>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 직원교육 사업</p>
+        <table style="${TBL}"><thead>${planTH}</thead><tbody>${eduRows}</tbody></table></div>
 
-        <p style="font-size:9pt;font-weight:700;margin:.6rem 0 .2rem">◯ 보수&amp;복지제도 사업</p>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.6rem 0 .2rem">◯ 보수&amp;복지제도 사업</p>
         <table style="${TBL}">
             <thead><tr><th style="${TH};width:22%">세부사업명</th><th style="${TH}">세부사업내용</th><th style="${TH};width:12%">주기</th><th style="${TH};width:12%">대상</th></tr></thead>
             <tbody>${welRows}</tbody>
-        </table>
+        </table></div>
         ${pn(8, TOTAL_PAGES)}
     </div>`;
 
     // ── PAGE 9: 6.사업예산 (시설및설비관리 + 프로그램 + 직원교육)
     const p7 = `<div class="bp-page" style="${PS}${PW}">
-        <div style="${H2}">6. 사업예산</div>
+        <div style="${H2}">5. 사업예산</div>
 
-        <p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 시설및설비관리 예산</p>
-        <table style="${TBL}">${budTH4('구분','시기','산출내역','')}<tbody>${envBudRows}</tbody></table>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 시설및설비관리 예산</p>
+        <table style="${TBL}">${budTH4('구분','시기','산출내역','')}<tbody>${envBudRows}</tbody></table></div>
 
-        <p style="font-size:9pt;font-weight:700;margin:.5rem 0 .2rem">◯ 프로그램 예산</p>
-        <table style="${TBL}">${budTH4('구분','시기','산출내역','')}<tbody>${progBudRows}</tbody></table>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.5rem 0 .2rem">◯ 프로그램 예산</p>
+        <table style="${TBL}">${budTH3('구분','산출내역','')}<tbody>${progBudRows}</tbody></table></div>
 
-        <p style="font-size:9pt;font-weight:700;margin:.5rem 0 .2rem">◯ 직원교육 예산</p>
-        <table style="${TBL}">${budTH4('구분','시기','산출내역','')}<tbody>${eduBudRows}</tbody></table>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.5rem 0 .2rem">◯ 직원교육 예산</p>
+        <table style="${TBL}">${budTH4('구분','시기','산출내역','')}<tbody>${eduBudRows}</tbody></table></div>
         ${pn(9, TOTAL_PAGES)}
     </div>`;
 
-    // ── PAGE 10: 6.사업예산 (보수&복지제도 + 총예산 + 서명)
+    // ── PAGE 10: 6.사업예산 (보수&복지제도 + 총사업예산 + 총예산메모 + 서명)
     const p8 = `<div class="bp-page" style="${PS}${PW}">
-        <div style="${H2}">6. 사업예산</div>
+        <div style="${H2}">5. 사업예산</div>
 
-        <p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 보수&amp;복지제도 예산</p>
-        <table style="${TBL}">${budTH4('구분','시기','산출내역','')}<tbody>${welBudRows}</tbody></table>
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.3rem 0 .2rem">◯ 보수&amp;복지제도 예산</p>
+        <table style="${TBL}">${budTH4('구분','시기','산출내역','')}<tbody>${welBudRows}</tbody></table></div>
+
+        <div class="bp-keep-section"><p style="font-size:9pt;font-weight:700;margin:.5rem 0 .2rem">◯ 총 사업예산 <span style="font-size:7.5pt;font-weight:400;color:#64748b;margin-left:.4rem">(단위 : 원)</span></p>
+        <table style="${TBL}">
+            <thead><tr><th style="${TH};width:20%">회계별</th><th style="${TH};width:24%">수입</th><th style="${TH};width:24%">지출</th><th style="${TH};width:24%">비고</th></tr></thead>
+            <tbody>${totalBudRows}</tbody>
+        </table></div>
+        
 
         <div style="font-size:9pt;border:1px solid #c8d0da;border-radius:4px;padding:.5rem .7rem;margin:.6rem 0">
-            <strong>총 사업예산:</strong> ${nl2br(esc(budgetNote))}
+            <strong>총 사업예산 메모:</strong> ${nl2br(esc(budgetNote))}
         </div>
 
         <div style="margin-top:2rem;font-size:10pt">
@@ -5670,8 +5798,26 @@ function buildBizPlanPreview() {
     </div>`;
 }
 
-// ── 인쇄 (printBizPlan → 공통 printSection 사용, CSS에서 UI 요소 제어)
+// ── 인쇄
+function printBizPlan() { quickPrint('bizplan'); }
+
+function savePdfBizPlan() {
+    printBizPlan();
+}
+
 /* ══════════════════════════════════════════════════════════
+   사업계획서 저장 / 불러오기
+   ══════════════════════════════════════════════════════════ */
+
+/** 폼 전체 데이터를 객체로 수집 */
+function _collectBizPlanForm() {
+    const fv = id => document.getElementById(id)?.value || '';
+
+    // 단일 입력 필드
+    const fields = {};
+    [
+        'bpYear','bpCorpName','bpFacName','bpCorpRep','bpDirector','bpWriteDate',
+        'bpFacNo','bpServiceTypes','bpTel','bpFax','bpAddress',
         'bpCapacity','bpDesignationDate',
         'bpStaff0','bpStaff1','bpStaff2','bpStaff3','bpStaff4','bpStaff5','bpStaff6',
         'bpProjDesc','bpTarget1',
@@ -5684,6 +5830,18 @@ function buildBizPlanPreview() {
     document.getElementById('bpHistoryTbody')?.querySelectorAll('tr').forEach(tr => {
         const ins = tr.querySelectorAll('input,textarea');
         history.push({ year: ins[0]?.value||'', desc: ins[1]?.value||'' });
+    });
+
+    // 연간 업무일정
+    const schedule = [];
+    document.getElementById('bpScheduleTbody')?.querySelectorAll('tr').forEach(tr => {
+        const nameI = tr.querySelector('input[type="text"]');
+        const noteI = tr.querySelector('.bp-note-input');
+        const months = [];
+        tr.querySelectorAll('.bp-sch-chk').forEach((c,i) => { if (c.checked) months.push(i+1); });
+        schedule.push({ name: nameI?.value||'', months, note: noteI?.value||'' });
+    });
+
     // 일일 업무일정
     const dailySchedule = [];
     document.getElementById('bpDailyScheduleTbody')?.querySelectorAll('tr').forEach(tr => {
@@ -5718,6 +5876,16 @@ function buildBizPlanPreview() {
             } else {
                 rows.push([ins[0]?.value||'', ins[1]?.value||'', ins[2]?.value||'', ins[3]?.value||'']);
             }
+        });
+        return rows;
+    }
+    // 총 사업예산 테이블
+    function readTotalBudgetTbody() {
+        const rows = [];
+        document.getElementById('bpTotalBudgetTbody')?.querySelectorAll('tr').forEach(tr => {
+            const labelEl = tr.querySelector('td');
+            const ins = tr.querySelectorAll('input[type="text"]');
+            rows.push([labelEl?.textContent||'', ins[0]?.value||'', ins[1]?.value||'', ins[2]?.value||'']);
         });
         return rows;
     }
@@ -5756,6 +5924,7 @@ function buildBizPlanPreview() {
         eduBudget:  readBudgetTbody('bpEduBudgetTbody'),
         welBudget:  readBudgetTbody('bpWelBudgetTbody'),
         envBudget:  readBudgetTbody('bpEnvBudgetTbody'),
+        totalBudget: readTotalBudgetTbody(),
         bpNodePositions: window._bpNodePositions || {},
     };
 }
@@ -5848,6 +6017,12 @@ function _restoreBizPlanForm(d) {
             }
         });
     }
+    function restoreTotalBudget(rows) {
+        const tb = document.getElementById('bpTotalBudgetTbody');
+        if (!tb || !rows) return;
+        tb.innerHTML = '';
+        rows.forEach(r => tb.insertAdjacentHTML('beforeend', bpTotalBudgetRowHTML(r[0], r[1], r[2], r[3])));
+    }
     restorePlan('bpOrgPlanTbody',   d.orgPlan);
     restorePlan('bpEduPlanTbody',   d.eduPlan);
     restorePlan('bpEnvPlanTbody',   d.envPlan);
@@ -5858,6 +6033,7 @@ function _restoreBizPlanForm(d) {
     restoreBudget('bpEduBudgetTbody',  d.eduBudget);
     restoreBudget('bpWelBudgetTbody',  d.welBudget);
     restoreBudget('bpEnvBudgetTbody',  d.envBudget);
+    restoreTotalBudget(d.totalBudget);
 
     // 기관현황 (가로형)
     const fsTbody = document.getElementById('bpFacStatusTbody');
@@ -6125,9 +6301,29 @@ function _bpShowToast(msg, isError = false) {
 function openBizPlanDraftModal() { openBizPlanHistory(); }
 function closeBizPlanDraftModal() { closeBizPlanHistoryDirect(); }
 
-/* ═══════════════════════════════════════════════════
-   미리보기 눈금자 & 인쇄 레이아웃 파란선 추가 (공통)
-   ───────────────────────────────────────────────── */
+// ── PDF 저장 (보고서) ─────────────────────────
+function savePdfReport() {
+    const title = document.getElementById('rptTitle')?.value || '보고서';
+    document.title = title;
+    printSection('print-report',
+        '@page { size: A4 portrait; margin: 8mm 10mm 8mm 10mm; }',
+        'rpt-page-style', {
+            onAfter: () => { document.title = 'AIDocuFlux - 보고서 작성'; }
+        });
+}
+
+// ── PDF 저장 (양식) ─────────────────────────
+function savePdfGianser() {
+    const title = document.getElementById('gianserTitle')?.value || '문서';
+    document.title = title;
+    printSection('print-gianser',
+        '@page { size: A4 portrait; margin: 8mm 10mm 8mm 10mm; }',
+        'gianser-page-style', {
+            onAfter: () => { document.title = 'AIDocuFlux - 보고서 작성'; }
+        });
+}
+
+// ── 인쇄 미리보기 눈금자 & 레이아웃 ──────────
 function addRulerAndPrintLayout(previewEl, pageItemSelector) {
     if (!previewEl) return;
 
@@ -6203,16 +6399,14 @@ function addRulerAndPrintLayout(previewEl, pageItemSelector) {
         });
     }
 
-    // 리사이즈 시 눈금자 크기 동기화 (간단히)
+    // 리사이즈 시 눈금자 크기 동기화
     const syncSize = () => {
         rulerH.style.width = (previewEl.offsetWidth || previewEl.scrollWidth || 800) + 'px';
         rulerHLabels.style.width = rulerH.style.width;
         rulerV.style.height = (previewEl.scrollHeight || previewEl.offsetHeight || 1200) + 'px';
         rulerVLabels.style.height = rulerV.style.height;
     };
-    // 초기 렌더링 후 한 번 더 동기화
     setTimeout(syncSize, 300);
     setTimeout(syncSize, 1000);
 }
-
 

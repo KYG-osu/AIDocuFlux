@@ -2485,6 +2485,7 @@ def api_eval_item():
         name = body.get('name', '').strip()
         check = body.get('check', '').strip()
         score = body.get('score')
+        badge = body.get('badge', [])
 
         if not name:
             return jsonify({'success': False, 'error': '항목명을 입력하세요.'}), 400
@@ -2506,6 +2507,7 @@ def api_eval_item():
             'name': name,
             'check': check or '',
             'score': int(score) if score is not None else 0,
+            'badge': badge if isinstance(badge, list) else ([badge] if badge else []),
             'result': '',
             'remark': '',
             'assignee': '',
@@ -2544,6 +2546,9 @@ def api_eval_item():
             item['check'] = check
         if score is not None:
             item['score'] = int(score)
+        if 'badge' in body:
+            badge_val = body.get('badge', [])
+            item['badge'] = badge_val if isinstance(badge_val, list) else ([badge_val] if badge_val else [])
 
         cat['_updatedAt'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')
         _save_evaluation_checklist(data)
@@ -2693,6 +2698,152 @@ def api_eval_delete_subitem():
     cat['_updatedAt'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')
     _save_evaluation_checklist(data)
     return jsonify({'success': True, 'message': f'세부항목이 삭제되었습니다.'})
+
+
+# ============================================================
+# PDF 생성 API (Playwright - 실제 Chromium 렌더링)
+# ============================================================
+import asyncio
+import os as _os
+import base64 as _b64
+from playwright.async_api import async_playwright
+
+# Playwright 브라우저 경로 설정 (SYSTEM 계정 대응)
+_PLAYWRIGHT_BROWSERS = _os.environ.get('PLAYWRIGHT_BROWSERS_PATH', '')
+if not _PLAYWRIGHT_BROWSERS:
+    # 설치된 브라우저 경로 직접 지정
+    _candidates = [
+        _os.path.join(_os.environ.get('USERPROFILE', ''), 'AppData', 'Local', 'ms-playwright'),
+        r'C:\Users\MR-K\AppData\Local\ms-playwright',
+    ]
+    for _c in _candidates:
+        if _os.path.isdir(_c):
+            _os.environ['PLAYWRIGHT_BROWSERS_PATH'] = _c
+            break
+
+_STATIC_DIR = _os.path.join(_os.path.dirname(__file__), 'static')
+
+def _embed_images(html):
+    """src='/static/img/...' 를 base64 data URI로 변환"""
+    def _replace_src(match):
+        path = match.group(1)
+        # 절대/상대 경로 처리
+        if path.startswith('/static/'):
+            filepath = _os.path.join(_os.path.dirname(__file__), path.lstrip('/'))
+        elif path.startswith('static/'):
+            filepath = _os.path.join(_os.path.dirname(__file__), path)
+        else:
+            return match.group(0)  # 외부 URL은 그대로
+        if not _os.path.isfile(filepath):
+            return match.group(0)
+        with open(filepath, 'rb') as f:
+            data = _b64.b64encode(f.read()).decode()
+        ext = _os.path.splitext(filepath)[1].lower()
+        mime_map = {'.svg': 'image/svg+xml', '.png': 'image/png',
+                     '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+                     '.gif': 'image/gif', '.webp': 'image/webp'}
+        mime = mime_map.get(ext, 'image/png')
+        return f'src="data:{mime};base64,{data}"'
+    return re.sub(r'src="(/static/[^"]+)"', _replace_src, html)
+
+@app.route('/api/pdf/generate', methods=['POST'])
+@login_required
+def api_pdf_generate():
+    """HTML을 실제 Chromium으로 렌더링하여 PDF 생성"""
+    data = request.get_json(force=True) or {}
+    html_content = data.get('html', '')
+    if not html_content:
+        return jsonify({'success': False, 'error': 'HTML 내용이 없습니다.'}), 400
+
+    settings = data.get('settings', {})
+    page_size = settings.get('pageSize', 'A4')
+    orientation = settings.get('orientation', 'portrait')
+    show_page_num = settings.get('showPageNum', True)
+    page_num_bottom = settings.get('pageNumBottom', 5)  # mm
+    margin = settings.get('margin', {})
+
+    # 페이지 번호 숨김 처리
+    if not show_page_num:
+        html_content = re.sub(
+            r'<div class="(?:rpt-page-num|bp-page-num)"[^>]*>.*?</div>',
+            '', html_content, flags=re.DOTALL
+        )
+
+    # 이미지 경로 → base64 data URI 변환 (Playwright에서 로컬 파일 접근)
+    html_content = _embed_images(html_content)
+
+    # 인쇄용 전체 HTML 구성
+    full_html = f'''<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+  @page {{ size: {page_size} {'landscape' if orientation == 'landscape' else 'portrait'};
+          margin: {margin.get('top',10)}mm {margin.get('right',10)}mm {margin.get('bottom',10)}mm {margin.get('left',10)}mm; }}
+  * {{ box-sizing: border-box; }}
+  html, body {{ margin: 0; padding: 0; background: #fff; font-family: 'Noto Sans KR', 'Malgun Gothic', 'Dotum', sans-serif; }}
+  #bp-preview-scaler, #fd-preview-scaler {{ gap: 0 !important; background: #fff !important; }}
+  .bp-page {{ width: 21cm; min-height: 29.7cm; height: auto; position: relative; overflow: visible;
+              box-sizing: border-box; background: #fff; box-shadow: none !important; }}
+  .bp-page-num {{ position: absolute; bottom: {page_num_bottom}mm; left: 0; right: 0;
+                  text-align: center; font-size: 8.5pt; color: #555; }}
+  .bp-item-block {{ break-inside: avoid-page; page-break-inside: avoid; }}
+  .bp-keep-section {{ break-inside: avoid-page; page-break-inside: avoid; }}
+  table {{ border-collapse: collapse; }}
+  .bp-page, .fd-page-wrap, .rpt-preview-page-wrap {{ box-shadow: none !important; }}
+  #bp-preview-scaler, #fd-preview-scaler, #bizplanPreview, #foundationPreview,
+  #gianserPreviewArea, #reportPreview, .preview-container, .bp-page,
+  #bizplanPreviewSection, #foundationPreviewSection, body, html {{ background: #fff !important; }}
+</style></head>
+<body>{html_content}</body>
+</html>'''
+
+    def _render():
+        return asyncio.run(_playwright_pdf(full_html, page_size, orientation))
+
+    try:
+        pdf_bytes = _render()
+        filename = f'document_{datetime.now().strftime("%Y%m%d_%H%M%S")}.pdf'
+        return Response(
+            pdf_bytes,
+            mimetype='application/pdf',
+            headers={'Content-Disposition': f'attachment; filename="{filename}"'}
+        )
+    except Exception as e:
+        return jsonify({'success': False, 'error': f'PDF 생성 실패: {str(e)}'}), 500
+
+
+async def _playwright_pdf(html, page_size='A4', orientation='portrait'):
+    """Playwright로 HTML을 PDF로 변환"""
+    # Chromium 실행 파일 직접 지정 (서비스 계정 대응)
+    import glob as _glob
+    _browser_path = None
+    # 여러 경로에서 chromium 실행 파일 탐색
+    for _base in [
+        r'C:\Users\MR-K\AppData\Local\ms-playwright',
+        _os.path.join(_os.environ.get('USERPROFILE', ''), 'AppData', 'Local', 'ms-playwright'),
+    ]:
+        _found = _glob.glob(_os.path.join(_base, 'chromium-*', 'chrome-win64', 'chrome.exe'))
+        if _found:
+            _browser_path = _found[0]
+            break
+
+    async with async_playwright() as p:
+        launch_args = {'headless': True}
+        if _browser_path:
+            launch_args['executable_path'] = _browser_path
+        browser = await p.chromium.launch(**launch_args)
+        page = await browser.new_page()
+        await page.set_content(html, wait_until='networkidle')
+        await page.wait_for_timeout(500)
+        pdf_bytes = await page.pdf(
+            format=page_size,
+            landscape=(orientation == 'landscape'),
+            print_background=True,
+            prefer_css_page_size=True
+        )
+        await browser.close()
+        return pdf_bytes
 
 
 if __name__ == '__main__':

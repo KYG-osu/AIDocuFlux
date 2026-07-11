@@ -199,7 +199,6 @@
 .rpt-preview-page-wrap {
     width: 100%;
     max-width: 21cm;
-    min-height: 29.7cm;              /* A4 전체 높이 - 공란 그대로 표시 */
     background: #fff;
     box-shadow: 0 4px 18px rgba(0,0,0,.18);
     border-radius: 2px;
@@ -223,9 +222,11 @@
 }
 
 /* 페이지 번호 */
-.rpt-page-num {
+.rpt-page-num,
+.bp-page-num {
+    display: block;
     position: absolute;
-    bottom: 0.45cm;
+    bottom: 0.5cm;
     left: 0;
     right: 0;
     text-align: center;
@@ -411,12 +412,7 @@
 .btn-pdf:hover { background: #b91c1c; }
 
 /* preview container should be positioning context for overlays */
-.preview-container {
-    position: relative;
-    overflow-x: auto;   /* A4 가로 페이지가 콘테이너를 벗어나지 않도록 */
-    overflow-y: visible;
-    text-align: center; /* 내부 inline-block 요소 중앙 정렬 */
-}
+.preview-container { position: relative; }
 
 /* 화면 전용: 재단보고 말풍선 메모 스타일 */
 .fd-notes-layer {
@@ -509,9 +505,7 @@
     color: #111;
     padding: 2.8cm 1.8cm 0.3cm 1.8cm;  /* 위쪽 여백: 2.8cm, 좌우: 1.8cm */
     box-sizing: border-box;
-    page-break-after: always;
-    break-after: page;
-    min-height: 27cm;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -856,7 +850,7 @@
 
 /* ── 인쇄 미디어 ── */
 @page {
-    size: A4;
+    size: A4 portrait;
     margin: 3mm 12mm 5mm 12mm;  /* 위3 아래5 왼12 오른12 */
 }
 
@@ -947,28 +941,22 @@
         margin: 0 0 5mm 0; padding: 0;
         width: 100% !important; max-width: 29.7cm;
         height: 18.8cm; min-height: 0;
-        page-break-after: avoid; break-after: avoid;
+        page-break-after: auto; break-after: auto;
         position: relative; overflow: hidden !important;
         clip-path: none; transform: none !important;
-        display: block !important;  /* .print-layout-border{display:none} 오버라이드 */
+        display: block !important;
+        box-sizing: border-box;
     }
     body.print-foundation .fd-page-wrap + .fd-page-wrap {
         page-break-before: always; break-before: page;
     }
+    body.print-foundation .fd-page-wrap:last-child {
+        page-break-after: auto !important; break-after: auto !important;
+    }
     body.print-foundation .fd-act-print-table,
     body.print-foundation .fd-fin-print-table,
     body.print-foundation .fd-elder-print-table { font-size: 16px; }
-    /* 인쇄 시 줄간격·자간 보정 (Edge 인쇄 엔진 차이 대응) */
-    body.print-foundation .fd-content-page,
-    body.print-foundation .fd-cover-page { line-height: 1.35 !important; }
-    body.print-foundation .fd-act-print-table td,
-    body.print-foundation .fd-act-print-table th,
-    body.print-foundation .fd-fin-print-table td,
-    body.print-foundation .fd-fin-print-table th,
-    body.print-foundation .fd-elder-print-table td,
-    body.print-foundation .fd-elder-print-table th { line-height: 1.25 !important; letter-spacing: 0 !important; }
-    body.print-foundation .fd-sub-label,
-    body.print-foundation .fd-page-section-title { line-height: 1.3 !important; }
+    /* 재단보고 테이블 행 단위 잘림 방지 */
     body.print-foundation .fd-act-print-table tr,
     body.print-foundation .fd-fin-print-table tr,
     body.print-foundation .fd-elder-print-table tr {
@@ -980,20 +968,16 @@
         page-break-after: avoid; break-after: avoid;
     }
     body.print-foundation .rpt-page-num {
-        display: block; position: absolute;
-        bottom: 3mm; left: 0; right: 0;
-        text-align: center; font-size: 9pt; color: #000;
-        z-index: 10; pointer-events: none; background: transparent;
+        display: block;
+        position: absolute;
+        bottom: 0.5cm; left: 0; right: 0;
+        text-align: center;
+        font-size: 9pt; color: #000;
+        z-index: 10; pointer-events: none;
+        background: transparent;
     }
-    body.print-foundation .fd-page-wrap > * {
-        page-break-after: auto !important; break-after: auto !important;
-    }
-    /* body.print-bp → 사업계획서(#bizplanPreviewSection)만 표시 */
-    body.print-bp #bizplanPreviewSection {
-        display: block !important; padding: 0 !important; margin: 0 !important;
-        box-shadow: none !important; border: none !important; background: #fff !important; width: 100% !important;
-    }
-    #reportPreview { background: #fff; border: none; padding: 0; display: block; }
+
+    #reportPreview { background: #fff; border: none; padding: 0; display: flex; flex-direction: column; align-items: center; }
 
     /* 미리보기 카드 → 인쇄 시 그림자·여백 제거, 페이지 분리 */
     .rpt-preview-page-wrap {
@@ -1001,36 +985,37 @@
         border-radius: 0;
         margin: 0;
         padding: 0;
-        page-break-after: avoid;
-        break-after: avoid;
+        page-break-after: auto;
+        break-after: auto;
+        page-break-inside: avoid;
+        break-inside: avoid;
         position: relative;
-        overflow: visible !important;  /* 페이지번호 클리핑 방지 */
+        overflow: visible !important;
         width: 100%;
-        min-height: 285mm;  /* A4(297mm) - @page여백(8mm) ≈ 285mm, 페이지번호 하단 고정용 */
         box-sizing: border-box;
-        display: block !important;  /* .print-layout-border{display:none} 오버라이드 */
     }
     .rpt-preview-page-wrap + .rpt-preview-page-wrap {
         page-break-before: always;
         break-before: page;
     }
     .rpt-preview-page-wrap:last-child {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
+        page-break-after: auto !important;
+        break-after: auto !important;
     }
 
-    /* Prevent double page-breaks: let the wrapper control page breaks
-       (child page elements inside the wrapper should not force additional breaks) */
+    /* 모든 내부 페이지 콘텐츠에서 강제 page-break-after 제거 (빈페이지 방지) */
     .rpt-preview-page-wrap > .rpt-agenda-page,
     .rpt-preview-page-wrap > .rpt-memo-page,
     .rpt-preview-page-wrap > .rpt-attach-page,
     .rpt-preview-page-wrap > .rpt-summary-page,
     .rpt-preview-page-wrap > .rpt-page {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
+        page-break-after: auto !important;
+        break-after: auto !important;
+        page-break-before: auto !important;
+        break-before: auto !important;
+        min-height: 0 !important;
     }
 
-    /* For foundation-print mode, avoid child elements forcing extra breaks */
     body.print-foundation .fd-page-wrap > * {
         page-break-after: auto !important;
         break-after: auto !important;
@@ -1056,10 +1041,10 @@
     body.print-bp #rptMainTypeGrid,
     body.print-bp #bpYearPanel,
     body.print-bp #fdMonthPanel { display: none !important; }
-    body.print-bp .main-container { max-width: none !important; margin: 0 !important; padding: 0 !important; width: 100% !important; background: #fff !important; }
-    body.print-bp #bizplanPreviewSection { display: block !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; border: none !important; background: #fff !important; width: 100% !important; }
-    body.print-bp .preview-container { background: #fff !important; padding: 0 !important; margin: 0 !important; }
-    body.print-bp #bizplanPreview { background: #fff !important; padding: 0 !important; border: none !important; border-radius: 0 !important; margin: 0 !important; }
+    body.print-bp .main-container { max-width: none !important; margin: 0 !important; padding: 0 !important; width: 100% !important; background: #fff !important; display: flex !important; flex-direction: column; align-items: center; }
+    body.print-bp #bizplanPreviewSection { display: flex !important; flex-direction: column; align-items: center; padding: 0 !important; margin: 0 !important; box-shadow: none !important; border: none !important; background: #fff !important; width: 100% !important; }
+    body.print-bp .preview-container { background: #fff !important; padding: 0 !important; margin: 0 !important; display: flex; flex-direction: column; align-items: center; width: 100%; }
+    body.print-bp #bizplanPreview { background: #fff !important; padding: 0 !important; border: none !important; border-radius: 0 !important; margin: 0 !important; display: flex; flex-direction: column; align-items: center; }
     body.print-bp #bp-preview-scaler {
         display: flex !important;
         flex-direction: column;
@@ -1072,75 +1057,64 @@
     }
     body.print-bp .bp-page {
         width: 21cm !important;
-        min-height: 285mm !important;  /* A4(297mm) - @page여백(8mm) ≈ 285mm */
-        max-height: 288mm !important;  /* A4 가용높이(289mm)를 절대 넘지 않도록 상한 */
-        padding: 0.8cm 1.5cm 1.5cm 1.5cm !important;
+        height: auto !important;
+        min-height: 29.7cm !important;
+        padding: 0 1.8cm 0 1.8cm !important;
         margin: 0 !important;
         box-shadow: none !important;
-        page-break-after: avoid;
-        break-after: avoid;
-        overflow: hidden !important;
+        overflow: visible !important;
         position: relative;
         font-size: 9pt !important;
         line-height: 1.45 !important;
         background: #fff !important;
-        display: block !important;  /* .print-layout-border{display:none} 오버라이드 */
-    }
-    body.print-bp .bp-page + .bp-page {
-        page-break-before: always;
-        break-before: page;
+        box-sizing: border-box;
     }
     body.print-bp .bp-page:last-child {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
-        min-height: 280mm !important;
-        max-height: 288mm !important;
-        padding-bottom: 0.6cm !important;
+        padding-bottom: 0 !important;
     }
-    body.print-bp .bp-page > * {
+    body.print-bp .bp-keep-section {
         page-break-inside: avoid !important;
-        break-inside: avoid !important;
+        break-inside: avoid-page !important;
     }
     body.print-bp .bp-page table {
-        page-break-inside: auto !important;
-        break-inside: auto !important;
-        font-size: 8.2pt !important;
+        page-break-inside: auto;
+        break-inside: auto;
+        font-size: 8.2pt;
     }
     body.print-bp .bp-page table th {
-        font-size: 8.2pt !important;
-        padding: .25rem .35rem !important;
+        font-size: 8.2pt;
+        padding: .25rem .35rem;
     }
     body.print-bp .bp-page table td {
-        font-size: 8pt !important;
-        padding: .2rem .35rem !important;
+        font-size: 8pt;
+        padding: .2rem .35rem;
     }
     body.print-bp .bp-page table tr {
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
     }
     body.print-bp .bp-page table thead {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
+        page-break-after: avoid;
+        break-after: avoid;
     }
     /* 페이지 번호: 각 페이지 하단 중앙에 고정 */
     body.print-bp .bp-page-num {
         display: block !important;
         position: absolute !important;
-        bottom: 3mm;
+        bottom: 0.5cm;
         left: 0;
         right: 0;
         text-align: center;
         font-size: 8.5pt;
         color: #555;
-        border-top: 1px solid #e2e8f0;
-        margin: 0 !important;
-        padding-top: .5rem !important;
+        margin: 0;
     }
-    /* 페이지 번호: 각 페이지 하단 중앙 (wrapper min-height+absolute) */
-    .rpt-page-num {
+    /* 페이지 번호: 보고서/기안서 인쇄 전용 */
+    body.print-report .rpt-page-num,
+    body.print-gianser .rpt-page-num {
         display: block !important;
         position: absolute;
-        bottom: 3mm;
+        bottom: 0.5cm;
         left: 0;
         right: 0;
         text-align: center;
@@ -1296,7 +1270,6 @@
         border-radius: 0 !important;
         box-shadow: none !important;
         outline: none !important;
-        display: block !important;  /* .print-layout-border{display:none} 오버라이드 */
     }
     .gianser-doc-footer {
         border-top: none !important;
@@ -1532,7 +1505,7 @@
     flex-direction: column;
     align-items: center;
     gap: 0;
-    overflow: visible;  /* scale은 scaler에 적용되므로 container는 visible */
+    overflow: hidden;   /* 스케일 축소 시 넘침 방지 */
 }
 /* 스케일 래퍼 – JS에서 transform:scale() 적용 */
 #fd-preview-scaler {
@@ -1692,16 +1665,16 @@
 .fd-act-print-table th {
     background: none;
     color: #000;
-    padding: .2rem .35rem;
+    padding: .4rem .45rem;
     text-align: center;
     border: 1px solid #000;
     font-weight: 600;
 }
 .fd-act-print-table td {
     border: 1px solid #000;
-    padding: .15rem .35rem;
+    padding: .35rem .45rem;
     vertical-align: top;
-    line-height: 1.4;
+    line-height: 1.6;
 }
 .fd-act-print-table .fd-act-num {
     text-align: center;
@@ -1721,7 +1694,7 @@
 .fd-fin-print-table th {
     background: none;
     color: #000;
-    padding: .2rem .3rem;
+    padding: .4rem .35rem;
     text-align: center;
     border: 1px solid #000;
     font-size: 16px;
@@ -1730,7 +1703,7 @@
 }
 .fd-fin-print-table td {
     border: 1px solid #000;
-    padding: .37rem .35rem;
+    padding: .28rem .4rem;
     vertical-align: middle;
 }
 .fd-fin-print-table tbody tr:nth-child(odd):not(.fd-fin-subtotal) { background: none; }
@@ -1747,21 +1720,21 @@
 
 /* ── 어르신 현황 인쇄 테이블 ── */
 .fd-elder-print-table {
-    width: 100%;
+    width: 300px;
     border-collapse: collapse;
     font-size: 16px;
 }
 .fd-elder-print-table th {
     background: none;
     color: #000;
-    padding: .2rem .8rem;
+    padding: .4rem .8rem;
     text-align: center;
     border: 1px solid #000;
     font-weight: 600;
 }
 .fd-elder-print-table td {
     border: 1px solid #000;
-    padding: .15rem .8rem;
+    padding: .35rem .8rem;
     vertical-align: middle;
 }
 .fd-elder-print-table tbody tr:nth-child(odd) { background: none; }
@@ -3383,7 +3356,7 @@ input[type="number"].pur-cell-input::-webkit-outer-spin-button { -webkit-appeara
     animation: fadeInDown .25s ease;
 }
 
-.print-options-panel.open { display: block; }
+.print-options-panel.open { display: flex; flex-direction: column; }
 
 .print-options-title {
     font-size: 1.1rem;
@@ -3491,30 +3464,140 @@ input[type="number"].pur-cell-input::-webkit-outer-spin-button { -webkit-appeara
 }
 
 /* ── 인쇄 페이지 번호 (footer) ── */
-/* Edge 대응: position:fixed → 각 페이지 래퍼 내 absolute 사용 권장 */
 @media print {
     .page-number {
-        position: running(footer);  /* CSS Paged Media 표준 (미지원 시 무시) */
-        bottom: auto;
-        right: auto;
+        position: fixed;
+        bottom: 5mm;
+        right: 12mm;
         font-size: 8pt;
         color: #94a3b8;
         font-family: 'Noto Sans KR', sans-serif;
     }
-    @page {
-        @bottom-right {
-            content: element(footer);
-            font-size: 8pt;
-            color: #94a3b8;
-        }
+    /* 페이지 번호 숨김 설정 */
+    body.no-print-page-num .rpt-page-num,
+    body.no-print-page-num .bp-page-num,
+    body.no-print-page-num .fd-page-wrap .rpt-page-num {
+        display: none !important;
+    }
+    /* 배경색 미인쇄 설정 */
+    body.no-print-bg * {
+        -webkit-print-color-adjust: economy !important;
+        print-color-adjust: economy !important;
     }
 }
 
+/* 페이지 번호 숨김 (화면 모드) */
+body.no-print-page-num .rpt-page-num,
+body.no-print-page-num .bp-page-num {
+    display: none !important;
+}
+
+/* ── 인쇄 설정 토글 스위치 ── */
+.print-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .55rem 0;
+    border-bottom: 1px solid #f1f5f9;
+}
+.print-toggle-row:last-child { border-bottom: none; }
+.print-toggle-label {
+    font-size: .85rem;
+    font-weight: 500;
+    color: #334155;
+}
+.print-toggle-switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+}
+.print-toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.print-toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: #cbd5e1;
+    border-radius: 24px;
+    cursor: pointer;
+    transition: background .2s;
+}
+.print-toggle-slider::before {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 18px;
+    height: 18px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform .2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,.15);
+}
+.print-toggle-switch input:checked + .print-toggle-slider {
+    background: #2563eb;
+}
+.print-toggle-switch input:checked + .print-toggle-slider::before {
+    transform: translateX(20px);
+}
+
+/* 인쇄 설정 버튼 (톱니바퀴) */
+.btn-print-settings {
+    background: #f1f5f9;
+    color: #64748b;
+    border: 1px solid #e2e8f0;
+    padding: .6rem .75rem;
+    border-radius: 8px;
+    font-size: .88rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    transition: all .15s;
+}
+.btn-print-settings:hover {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+/* ── 여백 입력 그리드 ── */
+.print-margin-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .5rem;
+}
+.print-margin-item {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+}
+.print-margin-item label {
+    font-size: .75rem;
+    color: #64748b;
+    font-weight: 500;
+}
+.print-margin-item input {
+    width: 100%;
+    padding: .45rem .6rem;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: .85rem;
+    font-family: inherit;
+    text-align: center;
+}
+.print-margin-item input:focus {
+    border-color: #2563eb;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(37,99,235,.12);
+}
+
 /* ── 인쇄 워터마크 (초안/기밀 표시) ── */
-/* Edge 대응: position:fixed → 각 페이지 내 absolute 요소로 사용 권장 */
 @media print {
     .print-watermark {
-        position: absolute;
+        position: fixed;
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%) rotate(-30deg);
@@ -3538,23 +3621,20 @@ input[type="number"].pur-cell-input::-webkit-outer-spin-button { -webkit-appeara
     margin: 20mm 25mm;
 }
 
-/* ── 인쇄 시 표 나눔 최적화 (Edge 대응 강화) ── */
+/* ── 인쇄 시 표 나눔 최적화 ── */
 @media print {
     table {
         page-break-inside: auto;
-        break-inside: auto;
     }
     tr {
         page-break-inside: avoid;
-        break-inside: avoid;
         page-break-after: auto;
-        break-after: auto;
     }
     thead {
-        display: table-header-group !important;
+        display: table-header-group;
     }
     tfoot {
-        display: table-footer-group !important;
+        display: table-footer-group;
     }
 }
 
@@ -3677,8 +3757,8 @@ input[type="number"].pur-cell-input::-webkit-outer-spin-button { -webkit-appeara
 
 /* 미리보기 컨테이너 */
 #bizplanPreview {
-    background: #dde3ea;
-    padding: 2.5rem 1.5rem;
+    background: #fff;
+    padding: 2.5rem 1.5rem 4rem 1.5rem;
     border: 1px solid #c8cdd4;
     border-radius: 12px;
     margin-top: 1rem;
@@ -3686,6 +3766,7 @@ input[type="number"].pur-cell-input::-webkit-outer-spin-button { -webkit-appeara
     flex-direction: column;
     align-items: center;
     overflow-x: auto;
+    min-height: 85vh;
 }
 #bp-preview-scaler {
     transform-origin: top center;
@@ -3694,13 +3775,18 @@ input[type="number"].pur-cell-input::-webkit-outer-spin-button { -webkit-appeara
 .bp-page {
     background: #fff;
     box-shadow: 0 4px 20px rgba(0,0,0,.18);
+    position: relative;
+    overflow: visible;
+    height: auto;
+    min-height: 29.7cm;
+    padding-bottom: 0 !important;
+    box-sizing: border-box !important;
 }
-@media screen {
-    .bp-page {
-        page-break-after: always;
-    }
+/* 섹션 그룹: 페이지 분할 방지 (제목+테이블 묶음) */
+.bp-keep-section {
+    break-inside: avoid-page;
+    page-break-inside: avoid;
 }
-
 /* 인쇄 시 미리보기 영역만 출력 (레거시 print-bizplan, print-bp로 대체됨) */
 @media print {
     body.print-bizplan * { visibility: hidden; }
@@ -3715,20 +3801,10 @@ input[type="number"].pur-cell-input::-webkit-outer-spin-button { -webkit-appeara
     }
     body.print-bizplan .bp-page {
         box-shadow: none;
-        page-break-after: avoid;
-        break-after: avoid;
         width: 21cm !important;
-        min-height: 285mm !important;
-        padding: 0.8cm 1.5cm 1.5cm 1.5cm !important;
+        padding: 0 1.5cm 0 1.5cm !important;
         margin: 0 !important;
-    }
-    body.print-bizplan .bp-page + .bp-page {
-        page-break-before: always;
-        break-before: page;
-    }
-    body.print-bizplan .bp-page:last-child {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
+        box-sizing: border-box;
     }
 }
 
